@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04130f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="STADIUM DEEP" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>STADIUM DEEP — Unlimited Sports Rare-Answer Trivia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --turf-dark: #04130f;
+      --arena-navy: #07111e;
+      --gold: #fbbf24;
+      --emerald: #34d399;
+      --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #040b14;
+      color: #f8fafc;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    #arenaCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .scoreboard {
+      background: rgba(8, 17, 29, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.22);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.52);
+    }
+    .scoreboard-soft {
+      background: rgba(11, 23, 38, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .float-slow { animation: floatSlow 3.4s ease-in-out infinite; }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .pop-in { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .shake { animation: shake 0.32s ease-in-out; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .ad-slot-box {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(15, 23, 42, 0.78),
+        rgba(15, 23, 42, 0.78) 10px,
+        rgba(30, 41, 59, 0.58) 10px,
+        rgba(30, 41, 59, 0.58) 20px
+      );
+      border: 1px dashed rgba(52, 211, 153, 0.38);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.28); border-radius: 999px; }
+    input:focus { outline: none; }
+    .range-emerald::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #34d399;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.65);
+    }
+  </style>
+</head>
+<body class="relative min-h-screen flex flex-col">
+  <canvas id="arenaCanvas"></canvas>
+
+  <!-- Right-Side Yardage / Stage Meter (Desktop) -->
+  <aside id="stageMeter" class="hidden lg:flex fixed right-4 top-1/2 -translate-y-1/2 z-20 flex-col items-end gap-2 pointer-events-none select-none opacity-85">
+    <div class="text-[10px] font-mono-num uppercase tracking-widest text-emerald-300/80">Stage</div>
+    <div id="stageBadgeSide" class="text-xs font-extrabold text-amber-200 bg-slate-950/75 border border-emerald-400/35 px-2.5 py-1 rounded-full">Warm-Up</div>
+    <div class="relative w-2.5 h-56 rounded-full bg-slate-900/80 border border-emerald-400/25 overflow-hidden mt-1">
+      <div id="meterProgressBar" class="w-full bg-gradient-to-t from-emerald-400 via-cyan-300 to-amber-300 rounded-full transition-all duration-700 absolute bottom-0 left-0 right-0" style="height: 0%"></div>
+    </div>
+    <div id="meterYardsText" class="text-xs font-mono-num text-emerald-100">0 yds</div>
+  </aside>
+
+  <!-- Top Header / Jumbotron Bar -->
+  <header class="relative z-30 w-full max-w-4xl mx-auto px-4 pt-3.5 pb-2 flex items-center justify-between gap-2">
+    <button id="homeBtn" class="flex items-center gap-2.5 group text-left cursor-pointer">
+      <div id="headerBuddyIcon" class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-xl shadow-lg transition group-hover:scale-105">🏆</div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-black tracking-wider text-base sm:text-lg text-white leading-none">STADIUM DEEP</span>
+          <span class="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-400/20 text-emerald-300 border border-emerald-400/35">Free</span>
+        </div>
+        <div class="text-[11px] text-slate-300/80 leading-tight hidden sm:block">38 sports prompts • Unlimited games</div>
+      </div>
+    </button>
+
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="lockerBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full scoreboard-soft hover:border-amber-400/45 transition text-xs font-mono-num text-amber-300 cursor-pointer" title="Jersey Locker & Coins">
+        <span>🪙</span>
+        <span id="tokenCount">100</span>
+        <span class="hidden sm:inline text-slate-300 font-sans font-medium ml-0.5">Locker</span>
+      </button>
+
+      <button id="studioBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 transition text-xs font-semibold text-emerald-200 cursor-pointer" title="Monetization & Creator Studio">
+        <span>💰</span>
+        <span class="hidden sm:inline">Creator</span>
+        <span id="navEarnings" class="font-mono-num">$0.00</span>
+      </button>
+
+      <button id="progressBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full scoreboard-soft hover:border-cyan-400/45 transition text-xs font-semibold text-cyan-200 cursor-pointer" title="Saved Progress & Trophy Case">
+        <span>📊</span>
+        <span class="hidden sm:inline">Stats</span>
+      </button>
+      <button id="installBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 transition text-xs font-semibold text-cyan-200 cursor-pointer" title="Install on Phone">
+        <span>📲</span>
+        <span class="hidden md:inline">Install</span>
+      </button>
+      <button id="muteBtn" class="w-8 h-8 rounded-full scoreboard-soft hover:border-emerald-400/45 flex items-center justify-center text-sm transition cursor-pointer" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+    </div>
+  </header>
+
+  <!-- Main Area -->
+  <main class="relative z-20 flex-1 w-full max-w-3xl mx-auto px-4 pb-8 pt-2 flex flex-col justify-center">
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 px-4 py-2 rounded-full bg-slate-900/95 border border-emerald-400/45 text-emerald-100 text-xs sm:text-sm font-medium shadow-2xl"></div>
+
+    <!-- HOME SCREEN -->
+    <section id="homeScreen" class="pop-in flex flex-col items-center text-center gap-5 py-2">
+      <div class="relative float-slow">
+        <div class="absolute inset-0 rounded-full bg-emerald-400/20 blur-2xl scale-150"></div>
+        <div id="heroBuddy" class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-3xl scoreboard flex items-center justify-center text-5xl border-emerald-400/35 shadow-2xl">🏆</div>
+      </div>
+
+      <div class="space-y-2 max-w-xl">
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+          Call the shot <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-300">nobody expects.</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+          38 deep-cut prompts with thousands of real answers. Beat the 25-second shot clock with the rarest valid pull—obvious chalk barely moves the chains.
+        </p>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl">
+        <button data-mode="classic" class="mode-card selected text-left p-4 rounded-2xl scoreboard border-2 border-emerald-400/80 transition cursor-pointer hover:bg-emerald-500/10">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-white text-base">🏟️ Classic Series</span>
+            <span id="classicBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200">7 Prompts</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-snug">25s shot clock per question. Hit 700 pts (7,000 yds) for a perfect dynasty run.</p>
+        </button>
+
+        <button data-mode="endless" class="mode-card text-left p-4 rounded-2xl scoreboard border border-slate-600/40 transition cursor-pointer hover:border-amber-400/50 hover:bg-amber-500/5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-white text-base">♾️ Sudden Death</span>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200">3 Strikes</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-snug">Keep playing forever until 3 misses. Hall of Fame (100-pt) pulls erase a strike!</p>
+        </button>
+      </div>
+
+      <!-- Sport Category Picker -->
+      <div class="w-full max-w-2xl">
+        <div class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2">Select Sport Category (All Free & Unlocked)</div>
+        <div id="packSelector" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+          <button data-pack="all" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 shadow-lg cursor-pointer transition col-span-2 sm:col-span-1">
+            <span>🏟️</span><span>All Sports</span><span class="text-[10px] opacity-75">(38)</span>
+          </button>
+          <button data-pack="football" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition">
+            <span>🏈</span><span>Football</span><span class="text-[10px] opacity-65">(7)</span>
+          </button>
+          <button data-pack="basketball" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition">
+            <span>🏀</span><span>Basketball</span><span class="text-[10px] opacity-65">(7)</span>
+          </button>
+          <button data-pack="baseball" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition">
+            <span>⚾</span><span>Baseball</span><span class="text-[10px] opacity-65">(6)</span>
+          </button>
+          <button data-pack="soccer" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition">
+            <span>⚽</span><span>Soccer</span><span class="text-[10px] opacity-65">(6)</span>
+          </button>
+          <button data-pack="arena" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition">
+            <span>🏒</span><span>NHL/F1/Golf</span><span class="text-[10px] opacity-65">(7)</span>
+          </button>
+          <button data-pack="olympics" class="pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition">
+            <span>🏅</span><span>Olympics/Misc</span><span class="text-[10px] opacity-65">(5)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Resume Mid-Game Banner (shown if an active game is saved) -->
+      <div id="resumeBanner" class="hidden w-full max-w-xl scoreboard rounded-2xl px-4 py-3 flex items-center justify-between gap-3 border-amber-400/45">
+        <div class="text-left min-w-0">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Saved Game In Progress</div>
+          <div id="resumeSummaryText" class="text-xs text-slate-200 truncate">Play 3 / 7 • 1,200 yds</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="resumeBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer transition">Resume</button>
+          <button id="discardSaveBtn" class="px-2.5 py-1.5 rounded-xl scoreboard-soft text-slate-300 hover:text-white text-xs cursor-pointer transition">✕</button>
+        </div>
+      </div>
+
+      <!-- Start Button -->
+      <div class="flex flex-col items-center gap-2.5 w-full max-w-xs pt-1">
+        <button id="startBtn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 hover:brightness-110 text-slate-950 font-black text-base tracking-wide shadow-xl transition transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+          KICKOFF
+        </button>
+        <div class="flex items-center gap-4 text-[11px] text-slate-400 font-mono-num">
+          <span>Best: <strong id="homeBestDepth" class="text-emerald-300">0 yds</strong></span>
+          <span>•</span>
+          <span>Streak: <strong id="homeStreak" class="text-amber-300">0🔥</strong></span>
+          <span>•</span>
+          <span>Games: <strong id="homeTotalDives" class="text-cyan-200">0</strong></span>
+        </div>
+      </div>
+
+      <!-- Rarity Legend -->
+      <div class="scoreboard-soft rounded-2xl px-4 py-3 w-full max-w-2xl">
+        <div class="flex flex-wrap justify-center gap-x-3 gap-y-2 text-[11px]">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span class="text-slate-300">Bench</span><strong class="font-mono-num text-slate-200">10</strong></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span class="text-amber-200">Too Clever</span><strong class="font-mono-num text-amber-300">15</strong></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span><span class="text-sky-200">Starter</span><strong class="font-mono-num text-sky-300">30</strong></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="text-emerald-200">All-Star</span><strong class="font-mono-num text-emerald-300">60</strong></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span><span class="text-purple-200">Deep Cut</span><strong class="font-mono-num text-purple-300">85</strong></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047]"></span><span class="text-yellow-200 font-semibold">Hall of Fame</span><strong class="font-mono-num text-yellow-300">100</strong></span>
+        </div>
+      </div>
+
+      <!-- Optional Non-Intrusive Ad Slot -->
+      <div id="lobbyAdSlot" class="hidden w-full max-w-2xl rounded-xl ad-slot-box px-4 py-2.5 flex items-center justify-between gap-3 text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 border border-emerald-500/30 shrink-0">Ad Slot</span>
+          <span class="text-xs text-slate-300 truncate">Non-intrusive sponsor banner (728×90 / responsive) — ready for your ad network tag</span>
+        </div>
+        <button id="adConfigureQuickBtn" class="text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 shrink-0 cursor-pointer">Configure</button>
+      </div>
+    </section>
+
+    <!-- ACTIVE GAME SCREEN -->
+    <section id="gameScreen" class="hidden flex-col gap-4 w-full max-w-2xl mx-auto">
+      <div class="scoreboard rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="gameBuddy" class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-2xl shrink-0">🏆</div>
+          <div>
+            <div class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Total Gain</div>
+            <div class="font-mono-num text-xl font-black text-emerald-300 leading-none"><span id="hudDepth">0</span> <span class="text-xs font-semibold text-emerald-200/70">yds</span></div>
+          </div>
+        </div>
+
+        <div class="text-center">
+          <div id="hudPromptCounter" class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Play 1 / 7</div>
+          <div id="hudZoneLabel" class="text-xs font-bold text-amber-300">Warm-Up</div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="o2Container" class="hidden items-center gap-0.5 text-sm" title="Strikes Remaining"></div>
+          <div class="relative w-12 h-12 flex items-center justify-center">
+            <svg class="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="4" />
+              <circle id="timerRing" cx="22" cy="22" r="19" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-dasharray="119.38" stroke-dashoffset="0" class="transition-all duration-200" />
+            </svg>
+            <span id="timerText" class="absolute font-mono-num text-sm font-black text-white">25</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prompt Card -->
+      <div id="promptCard" class="scoreboard rounded-3xl p-5 sm:p-7 flex flex-col gap-5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="promptCategory" class="text-[11px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/25">🏈 Football</span>
+          <div class="flex items-center gap-2">
+            <button id="hintBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/30 transition cursor-pointer flex items-center gap-1">
+              <span>💡</span><span id="hintBtnLabel">Scouting Report</span>
+            </button>
+            <button id="passBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-full scoreboard-soft hover:bg-slate-800/80 text-slate-300 transition cursor-pointer">Punt</button>
+          </div>
+        </div>
+
+        <h2 id="promptText" class="text-2xl sm:text-3xl font-extrabold text-white leading-tight tracking-tight min-h-[3.5rem]">
+          Loading prompt...
+        </h2>
+
+        <div id="hintBox" class="hidden rounded-xl bg-amber-500/10 border border-amber-400/30 px-3.5 py-2.5 text-xs text-amber-100"></div>
+
+        <form id="answerForm" class="flex flex-col sm:flex-row gap-2.5" autocomplete="off">
+          <input id="answerInput" type="text" placeholder="Type the rarest valid sports answer..." class="flex-1 rounded-2xl bg-slate-950/80 border border-emerald-400/30 focus:border-emerald-300 px-4 py-3.5 text-base font-medium text-white placeholder-slate-400 shadow-inner transition" />
+          <button id="diveBtn" type="submit" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-300 hover:brightness-110 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg transition cursor-pointer shrink-0">
+            LOCK IN →
+          </button>
+        </form>
+
+        <div id="feedbackMsg" class="hidden text-xs font-semibold text-rose-300 px-1"></div>
+
+        <!-- Result Reveal -->
+        <div id="resultPanel" class="hidden flex-col gap-4 pop-in">
+          <div class="rounded-2xl bg-slate-950/70 border border-emerald-400/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span id="resultTierBadge" class="tier-badge">All-Star</span>
+                <span id="resultMatchNote" class="text-[11px] text-slate-400"></span>
+              </div>
+              <div id="resultAnswerDisplay" class="text-xl font-bold text-white">—</div>
+              <div id="resultFlavor" class="text-xs text-slate-300 mt-0.5">Nice call!</div>
+            </div>
+            <div class="text-left sm:text-right shrink-0">
+              <div class="font-mono-num text-3xl font-black text-emerald-300">+<span id="resultPoints">0</span></div>
+              <div class="font-mono-num text-xs text-emerald-200/80">+<span id="resultMeters">0</span> yds</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-yellow-400/10 border border-yellow-300/30 px-3.5 py-2.5 flex items-start justify-between gap-3">
+            <div class="text-xs text-yellow-100">
+              <span class="font-bold text-yellow-300 uppercase tracking-wider text-[10px]">Hall of Fame Gems (100 pts):</span>
+              <span id="exampleGemText" class="font-semibold ml-1">—</span>
+            </div>
+            <button id="nextPromptBtn" class="px-5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wider transition cursor-pointer shrink-0">
+              Next Play →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="roundHistoryStrip" class="flex flex-wrap gap-1.5 justify-center"></div>
+    </section>
+
+    <!-- SUMMARY SCREEN -->
+    <section id="summaryScreen" class="hidden flex-col gap-5 w-full max-w-2xl mx-auto pop-in">
+      <div class="scoreboard rounded-3xl p-6 text-center flex flex-col items-center gap-3">
+        <div id="summaryBuddy" class="text-5xl float-slow">🏆</div>
+        <div class="text-[11px] font-bold uppercase tracking-widest text-emerald-300" id="summaryModeLabel">Classic Series Final</div>
+        <div class="font-mono-num text-5xl sm:text-6xl font-black text-white tracking-tight"><span id="summaryDepth">0</span> <span class="text-2xl text-emerald-300">yds</span></div>
+        <div id="summaryZone" class="text-sm font-bold text-amber-300">Championship Caliber</div>
+        <div class="flex flex-wrap justify-center gap-4 text-xs text-slate-300 font-mono-num pt-1">
+          <span>Score: <strong id="summaryPoints" class="text-white">0</strong> pts</span>
+          <span>•</span>
+          <span>Coins: <strong id="summaryTokens" class="text-amber-300">+0 🪙</strong></span>
+          <span>•</span>
+          <span>Best: <strong id="summaryBest" class="text-emerald-300">0 yds</strong></span>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-2.5 pt-3 w-full">
+          <button id="playAgainBtn" class="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-300 hover:brightness-110 text-slate-950 font-black text-sm uppercase tracking-wide cursor-pointer transition">
+            Play Again (Free)
+          </button>
+          <button id="shareBtn" class="px-5 py-3 rounded-2xl scoreboard-soft hover:border-emerald-400/50 text-emerald-100 font-bold text-sm cursor-pointer transition">
+            📋 Share Box Score
+          </button>
+          <button id="backHomeBtn" class="px-4 py-3 rounded-2xl scoreboard-soft hover:border-slate-400/40 text-slate-300 font-semibold text-sm cursor-pointer transition">
+            Switch Sport
+          </button>
+        </div>
+      </div>
+
+      <div class="scoreboard rounded-3xl p-5">
+        <h3 class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">Box Score & Rare Gems</h3>
+        <div id="summaryBreakdown" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div id="summarySupportCard" class="hidden scoreboard-soft rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-emerald-400/25">
+        <div class="text-center sm:text-left">
+          <div class="text-xs font-bold text-emerald-300">Keep STADIUM DEEP free & unlimited</div>
+          <div class="text-[11px] text-slate-300">Support the creator directly—zero paywalls, ever.</div>
+        </div>
+        <button id="tipSimBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer transition shrink-0">
+          ☕ Tip Creator ($3)
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- REWARDED AD MODAL -->
+  <div id="rewardModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="scoreboard rounded-3xl max-w-sm w-full p-6 text-center space-y-4 pop-in border-emerald-400/40">
+      <div class="text-xs font-bold uppercase tracking-widest text-emerald-300">Sponsor Timeout</div>
+      <div class="ad-slot-box rounded-2xl py-8 px-4">
+        <div class="text-3xl mb-2">📺</div>
+        <div class="text-sm font-bold text-white" id="rewardModalTitle">Sponsor Clip</div>
+        <div class="text-xs text-slate-300 mt-1">Simulated rewarded video slot. Wire your ad network callback here to earn eCPM revenue per opt-in scouting report.</div>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div id="rewardProgressBar" class="h-full bg-emerald-400 transition-all duration-100" style="width: 0%"></div>
+      </div>
+      <div class="text-xs text-slate-300 font-mono-num" id="rewardStatusText">Unlocking clue in 3s...</div>
+      <button id="rewardCancelBtn" class="text-xs text-slate-400 hover:text-white cursor-pointer">Cancel</button>
+    </div>
+  </div>
+
+  <!-- LOCKER MODAL -->
+  <div id="lockerModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="scoreboard rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 pop-in max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-black text-white">Team Locker</h3>
+          <p class="text-xs text-slate-400">Cosmetic unlocks—zero gameplay paywalls</p>
+        </div>
+        <button id="closeLockerBtn" class="w-8 h-8 rounded-full scoreboard-soft text-slate-300 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="flex items-center justify-between rounded-xl bg-amber-500/10 border border-amber-400/30 px-3.5 py-2.5">
+        <span class="text-xs font-semibold text-amber-200">Your Arena Coins</span>
+        <span class="font-mono-num font-black text-amber-300">🪙 <span id="lockerTokens">0</span></span>
+      </div>
+      <div id="skinsGrid" class="grid grid-cols-2 gap-2.5"></div>
+      <button id="supporterUnlockBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer hover:opacity-90 transition">
+        ✨ Simulate All-Pro Pack ($2.99)
+      </button>
+    </div>
+  </div>
+
+  <!-- CREATOR STUDIO MODAL -->
+  <div id="studioModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="scoreboard rounded-3xl max-w-2xl w-full p-5 sm:p-6 space-y-5 pop-in max-h-[90vh] overflow-y-auto border-emerald-400/30">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-lg sm:text-xl font-black text-white">Monetization Studio</h3>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Simulation</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5">All 38 prompts stay free & unlimited. Configure non-intrusive ads, tips, and cosmetics, then export your JSON config.</p>
+        </div>
+        <button id="closeStudioBtn" class="w-8 h-8 rounded-full scoreboard-soft text-slate-300 hover:text-white cursor-pointer shrink-0">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Session Revenue</div>
+          <div class="font-mono-num text-lg font-black text-emerald-300" id="statSessionRev">$0.00</div>
+        </div>
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Ad Impressions</div>
+          <div class="font-mono-num text-lg font-black text-cyan-200" id="statAdImps">0</div>
+        </div>
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Rewarded Views</div>
+          <div class="font-mono-num text-lg font-black text-amber-300" id="statRewarded">0</div>
+        </div>
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Tips / Cosmetics</div>
+          <div class="font-mono-num text-lg font-black text-fuchsia-300" id="statTips">$0.00</div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Active Revenue Streams</div>
+        <label class="flex items-center justify-between gap-3 scoreboard-soft rounded-xl px-3.5 py-2.5 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold text-white">Display Banner Ads (Lobby)</div>
+            <div class="text-[11px] text-slate-400">Non-intrusive slot below the fold. Earns on loads & games.</div>
+          </div>
+          <input id="toggleBannerAds" type="checkbox" checked class="w-4 h-4 accent-emerald-400" />
+        </label>
+        <label class="flex items-center justify-between gap-3 scoreboard-soft rounded-xl px-3.5 py-2.5 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold text-white">Opt-in Rewarded Scouting Ads</div>
+            <div class="text-[11px] text-slate-400">Players watch a quick clip for a clue (higher eCPM).</div>
+          </div>
+          <input id="toggleRewardedAds" type="checkbox" checked class="w-4 h-4 accent-emerald-400" />
+        </label>
+        <label class="flex items-center justify-between gap-3 scoreboard-soft rounded-xl px-3.5 py-2.5 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold text-white">Tip Jar / Supporter Card</div>
+            <div class="text-[11px] text-slate-400">Friendly optional tip link after each box score.</div>
+          </div>
+          <input id="toggleTipJar" type="checkbox" checked class="w-4 h-4 accent-emerald-400" />
+        </label>
+      </div>
+
+      <div class="scoreboard-soft rounded-2xl p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-200">Monthly Profit Projector</div>
+          <div class="font-mono-num text-xl font-black text-emerald-300" id="projMonthly">$0 / mo</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-slate-300">Daily Active Players</span><strong class="font-mono-num text-white" id="valDAU">2,500</strong></div>
+            <input id="sliderDAU" type="range" min="100" max="50000" step="100" value="2500" class="w-full range-emerald accent-emerald-400" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-slate-300">Avg. Games / Player / Day</span><strong class="font-mono-num text-white" id="valDivesPer">3</strong></div>
+            <input id="sliderDivesPer" type="range" min="1" max="15" step="1" value="3" class="w-full range-emerald accent-emerald-400" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-slate-300">Display eCPM ($/1k views)</span><strong class="font-mono-num text-white" id="valDisplayCPM">$3.50</strong></div>
+            <input id="sliderDisplayCPM" type="range" min="0.5" max="15" step="0.5" value="3.5" class="w-full range-emerald accent-emerald-400" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-slate-300">Rewarded eCPM ($/1k views)</span><strong class="font-mono-num text-white" id="valRewardCPM">$14.00</strong></div>
+            <input id="sliderRewardCPM" type="range" min="3" max="40" step="1" value="14" class="w-full range-emerald accent-emerald-400" />
+          </div>
+          <div class="sm:col-span-2">
+            <div class="flex justify-between mb-1"><span class="text-slate-300">Supporter / Tip Conversion (% of monthly players @ $3.99)</span><strong class="font-mono-num text-white" id="valConv">0.8%</strong></div>
+            <input id="sliderConv" type="range" min="0" max="5" step="0.1" value="0.8" class="w-full range-emerald accent-emerald-400" />
+          </div>
+        </div>
+        <div id="projBreakdown" class="text-[11px] text-slate-300 font-mono-num pt-1 border-t border-slate-700/60 flex flex-wrap gap-x-4 gap-y-1"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">AdSense / Network Publisher ID</label>
+          <input id="cfgAdClient" type="text" placeholder="ca-pub-0000000000000000" class="w-full rounded-xl bg-slate-950/75 border border-slate-700 px-3 py-2 text-white font-mono-num text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Stripe / Ko-fi Tip URL</label>
+          <input id="cfgTipUrl" type="text" placeholder="https://ko-fi.com/yourhandle" class="w-full rounded-xl bg-slate-950/75 border border-slate-700 px-3 py-2 text-white text-xs" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span class="text-[11px] text-slate-400">Preview simulates earnings locally; plug in real Ad/Stripe tags when hosting.</span>
+        <button id="exportConfigBtn" class="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs cursor-pointer transition">
+          Copy Config JSON
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PROGRESS, TROPHY CASE & BACKUP MODAL -->
+  <div id="progressModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="scoreboard rounded-3xl max-w-xl w-full p-5 sm:p-6 space-y-5 pop-in max-h-[90vh] overflow-y-auto border-cyan-400/30">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-white">Your Career Progress</h3>
+          <p class="text-xs text-slate-300 mt-0.5">Auto-saved locally on this device after every play. Export a backup to transfer to another phone.</p>
+        </div>
+        <button id="closeProgressBtn" class="w-8 h-8 rounded-full scoreboard-soft text-slate-300 hover:text-white cursor-pointer shrink-0">✕</button>
+      </div>
+
+      <!-- Summary Counters -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Best Game</div>
+          <div class="font-mono-num text-base font-black text-emerald-300" id="progBestYards">0 yds</div>
+        </div>
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Total Games</div>
+          <div class="font-mono-num text-base font-black text-white" id="progTotalGames">0</div>
+        </div>
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Daily Streak</div>
+          <div class="font-mono-num text-base font-black text-amber-300" id="progStreak">0 🔥</div>
+        </div>
+        <div class="scoreboard-soft rounded-xl p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">HOF Gems</div>
+          <div class="font-mono-num text-base font-black text-yellow-300" id="progHofCount">0</div>
+        </div>
+      </div>
+
+      <!-- Per-Sport Best Scores -->
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Best Score by Sport</div>
+        <div id="progSportBests" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Hall of Fame Gems Discovered -->
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-yellow-300 mb-2">Hall of Fame Gems Found (100 pts)</div>
+        <div id="progHofList" class="scoreboard-soft rounded-xl p-3 text-xs text-slate-300 flex flex-wrap gap-1.5 min-h-[2.75rem]"></div>
+      </div>
+
+      <!-- Recent Games History -->
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Recent Games</div>
+        <div id="progHistoryList" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-xs"></div>
+      </div>
+
+      <!-- Export / Import Save Data -->
+      <div class="scoreboard-soft rounded-2xl p-4 space-y-3 border-emerald-400/20">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-white">Backup & Transfer Save</div>
+            <div class="text-[11px] text-slate-400">Save your coins, streaks, skins & history to a file or restore it.</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="exportSaveBtn" class="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs cursor-pointer transition">⬇️ Download Backup</button>
+          <button id="copySaveBtn" class="px-3.5 py-2 rounded-xl scoreboard-soft hover:border-cyan-400/50 text-cyan-200 font-semibold text-xs cursor-pointer transition">📋 Copy Save Code</button>
+          <label class="px-3.5 py-2 rounded-xl scoreboard-soft hover:border-amber-400/50 text-amber-200 font-semibold text-xs cursor-pointer transition">
+            ⬆️ Import Backup
+            <input id="importSaveInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="resetProgressBtn" class="ml-auto px-3 py-2 rounded-xl text-rose-300 hover:bg-rose-500/15 font-semibold text-xs cursor-pointer transition">Reset</button>
+        </div>
+        <div id="resetConfirmRow" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/35 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <span class="text-rose-100">Clear all saved progress on this device?</span>
+          <div class="flex gap-2">
+            <button id="confirmResetYes" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">Yes, Clear</button>
+            <button id="confirmResetNo" class="px-2.5 py-1 rounded-lg scoreboard-soft text-slate-200 cursor-pointer">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTALL PHONE APP MODAL -->
+  <div id="installModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="scoreboard rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 pop-in border-cyan-400/35">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-black text-white">Install on Your Phone</h3>
+          <p class="text-xs text-slate-300 mt-0.5">Add STADIUM DEEP to your Home Screen like a native app—full screen, instant launch, saves progress automatically.</p>
+        </div>
+        <button id="closeInstallBtn" class="w-8 h-8 rounded-full scoreboard-soft text-slate-300 hover:text-white cursor-pointer shrink-0">✕</button>
+      </div>
+
+      <button id="nativeInstallBtn" class="hidden w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 font-black text-sm uppercase tracking-wide cursor-pointer shadow-lg">
+        📲 Install STADIUM DEEP Now
+      </button>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="scoreboard-soft rounded-2xl p-3.5 space-y-1.5">
+          <div class="font-bold text-white flex items-center gap-1.5"><span>🍎</span><span>iPhone / iPad (Safari)</span></div>
+          <ol class="list-decimal list-inside text-slate-300 space-y-1 leading-snug">
+            <li>Open the hosted game link in <strong>Safari</strong>.</li>
+            <li>Tap the <strong>Share</strong> icon (square with ↑ arrow).</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+            <li>Tap <strong>Add</strong> — the gold trophy icon appears on your phone!</li>
+          </ol>
+        </div>
+
+        <div class="scoreboard-soft rounded-2xl p-3.5 space-y-1.5">
+          <div class="font-bold text-white flex items-center gap-1.5"><span>🤖</span><span>Android (Chrome)</span></div>
+          <ol class="list-decimal list-inside text-slate-300 space-y-1 leading-snug">
+            <li>Open the hosted game link in <strong>Chrome</strong>.</li>
+            <li>Tap the <strong>⋮ menu</strong> in the top-right corner.</li>
+            <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-emerald-200/90 leading-snug bg-emerald-500/10 border border-emerald-400/25 rounded-xl px-3 py-2">
+        Tip: Use the downloadable <strong>stadium_deep_pwa.zip</strong> package I attached—drag the unzipped folder onto <strong>Netlify Drop</strong> or <strong>Vercel</strong> to get a free HTTPS link you can install on any iPhone or Android in 60 seconds, with offline support!
+      </p>
+    </div>
+  </div>
+
+  <script>
+    /* ================================================================
+       STADIUM SOUND ENGINE (Web Audio API)
+    ================================================================ */
+    const Sound = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      tone(freq, dur = 0.14, type = 'sine', gain = 0.08, endFreq = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(gain, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      whistle() {
+        this.tone(2400, 0.09, 'sine', 0.04, 2650);
+        setTimeout(() => this.tone(2650, 0.12, 'sine', 0.04, 2350), 90);
+      },
+      tick() { this.tone(860, 0.05, 'square', 0.025, 760); },
+      buzzer() { this.tone(155, 0.34, 'sawtooth', 0.055, 110); },
+      score(pts) {
+        if (pts >= 100) {
+          this.tone(523.25, 0.16, 'triangle', 0.09);
+          setTimeout(() => this.tone(659.25, 0.16, 'triangle', 0.09), 80);
+          setTimeout(() => this.tone(783.99, 0.22, 'triangle', 0.1), 160);
+          setTimeout(() => this.tone(1046.5, 0.45, 'sine', 0.11), 240);
+        } else if (pts >= 85) {
+          this.tone(440, 0.15, 'triangle', 0.08);
+          setTimeout(() => this.tone(554.37, 0.15, 'triangle', 0.08), 80);
+          setTimeout(() => this.tone(880, 0.3, 'sine', 0.09), 160);
+        } else if (pts >= 60) {
+          this.tone(392, 0.14, 'sine', 0.08);
+          setTimeout(() => this.tone(587.33, 0.26, 'sine', 0.08), 90);
+        } else if (pts >= 30) {
+          this.tone(330, 0.15, 'sine', 0.07, 440);
+        } else if (pts > 0) {
+          this.tone(260, 0.15, 'sine', 0.06, 220);
+        } else {
+          this.buzzer();
+        }
+      }
+    };
+
+    /* ================================================================
+       NIGHT STADIUM ARENA CANVAS (Floodlights + Turf Lines + Confetti)
+    ================================================================ */
+    const canvas = document.getElementById('arenaCanvas');
+    const ctx = canvas.getContext('2d');
+    let cw = 0, ch = 0, targetScore = 0, visualScore = 0;
+    let sparks = [], confetti = [], animFrame = null;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cw = window.innerWidth;
+      ch = window.innerHeight;
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initSparks() {
+      sparks = [];
+      for (let i = 0; i < 34; i++) {
+        sparks.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          r: 1 + Math.random() * 2.5,
+          speed: 0.2 + Math.random() * 0.5,
+          drift: (Math.random() - 0.5) * 0.35,
+          alpha: 0.18 + Math.random() * 0.45
+        });
+      }
+    }
+
+    function launchConfetti(color = '#fde047', count = 34) {
+      const cx = cw / 2, cy = ch * 0.38;
+      const palette = [color, '#34d399', '#22d3ee', '#ffffff', '#fbbf24'];
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 6.5;
+        confetti.push({
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 2.2,
+          life: 1,
+          decay: 0.012 + Math.random() * 0.014,
+          w: 4 + Math.random() * 5,
+          h: 2.5 + Math.random() * 3,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.22,
+          color: palette[i % palette.length]
+        });
+      }
+    }
+
+    function drawArena(ts) {
+      visualScore += (targetScore - visualScore) * 0.045;
+      const energy = Math.min(1, visualScore / 6000);
+
+      // Rich night stadium gradient (slate navy to lush dark turf)
+      const grad = ctx.createLinearGradient(0, 0, 0, ch);
+      grad.addColorStop(0, `rgb(${Math.round(5 + energy * 10)}, ${Math.round(12 + energy * 6)}, ${Math.round(28 + energy * 8)})`);
+      grad.addColorStop(0.62, `rgb(${Math.round(6 + energy * 6)}, ${Math.round(26 + energy * 14)}, ${Math.round(30 - energy * 4)})`);
+      grad.addColorStop(1, `rgb(4, ${Math.round(28 + energy * 18)}, ${Math.round(20 + energy * 6)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Sweeping floodlight beams from upper corners
+      ctx.save();
+      const beamAlpha = 0.06 + energy * 0.055;
+      const swayL = Math.sin(ts * 0.0005) * cw * 0.08;
+      const swayR = Math.cos(ts * 0.00043) * cw * 0.08;
+
+      const drawBeam = (sx, tx, col) => {
+        const bg = ctx.createLinearGradient(sx, 0, tx, ch * 0.85);
+        bg.addColorStop(0, col);
+        bg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(sx - 18, -10);
+        ctx.lineTo(sx + 18, -10);
+        ctx.lineTo(tx + cw * 0.16, ch);
+        ctx.lineTo(tx - cw * 0.16, ch);
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawBeam(cw * 0.06, cw * 0.34 + swayL, `rgba(110, 231, 183, ${beamAlpha})`);
+      drawBeam(cw * 0.94, cw * 0.66 + swayR, `rgba(251, 191, 36, ${beamAlpha * 0.9})`);
+      ctx.restore();
+
+      // Perspective turf yard lines along the bottom
+      ctx.save();
+      const horizonY = ch * 0.64;
+      ctx.strokeStyle = `rgba(52, 211, 153, ${0.075 + energy * 0.04})`;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        const y = horizonY + (ch - horizonY) * (t * t);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(cw, y);
+        ctx.stroke();
+      }
+      // Subtle center-field circle
+      ctx.beginPath();
+      ctx.ellipse(cw / 2, ch * 0.82, Math.min(cw * 0.24, 180), 28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Floating stadium lights / embers
+      for (const s of sparks) {
+        s.y -= s.speed;
+        s.x += s.drift;
+        if (s.y < -10) { s.y = ch + 10; s.x = Math.random() * cw; }
+        ctx.fillStyle = s.r > 2.4
+          ? `rgba(253, 224, 71, ${s.alpha * 0.7})`
+          : `rgba(110, 231, 183, ${s.alpha * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Confetti burst
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const c = confetti[i];
+        c.x += c.vx; c.y += c.vy; c.vy += 0.14; c.rot += c.vrot; c.life -= c.decay;
+        if (c.life <= 0) { confetti.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, c.life);
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+
+      animFrame = requestAnimationFrame(drawArena);
+    }
+
+    /* ================================================================
+       HELPERS & RARITY META
+    ================================================================ */
+    const TIER_META = {
+      0:   { label: 'Miss',         color: '#94a3b8', bg: 'rgba(148,163,184,0.16)', border: 'rgba(148,163,184,0.35)', flavor: 'Turnover! Clock hit zero without a valid call.' },
+      10:  { label: 'Bench',        color: '#cbd5e1', bg: 'rgba(203,213,225,0.16)', border: 'rgba(203,213,225,0.4)',  flavor: 'Total chalk—first answer out of every fan\'s mouth.' },
+      15:  { label: 'Too Clever',   color: '#fbbf24', bg: 'rgba(251,191,36,0.18)',  border: 'rgba(251,191,36,0.45)',  flavor: 'Classic "quirky fan" trap—way more common than you think!' },
+      30:  { label: 'Starter',      color: '#38bdf8', bg: 'rgba(56,189,248,0.18)',  border: 'rgba(56,189,248,0.45)',  flavor: 'Reliable play that moves the chains.' },
+      60:  { label: 'All-Star',     color: '#34d399', bg: 'rgba(52,211,153,0.18)',  border: 'rgba(52,211,153,0.45)',  flavor: 'Sharp pull! Most casual fans strike out here.' },
+      85:  { label: 'Deep Cut',     color: '#c084fc', bg: 'rgba(192,132,252,0.2)',  border: 'rgba(192,132,252,0.5)',  flavor: 'Absolute sports-sicko encyclopedia energy!' },
+      100: { label: 'Hall of Fame', color: '#fde047', bg: 'rgba(253,224,71,0.22)',  border: 'rgba(253,224,71,0.65)',  flavor: 'First-ballot legend! Nobody else pulled that.' }
+    };
+
+    const SKINS = [
+      { id: 'trophy',   emoji: '🏆', name: 'Gold Trophy',   cost: 0 },
+      { id: 'football', emoji: '🏈', name: 'Gridiron',      cost: 150 },
+      { id: 'hoops',    emoji: '🏀', name: 'Hardwood Ball', cost: 300 },
+      { id: 'baseball', emoji: '⚾', name: 'Stitcher',      cost: 500 },
+      { id: 'soccer',   emoji: '⚽', name: 'Pitch Legend',  cost: 750 },
+      { id: 'hockey',   emoji: '🏒', name: 'Hat Trick',     cost: 1000 },
+      { id: 'medal',    emoji: '🥇', name: 'Gold Medal',    cost: 1400 },
+      { id: 'goat',     emoji: '🐐', name: 'The GOAT',      cost: 9999, supporter: true },
+      { id: 'crown',    emoji: '👑', name: 'Dynasty Crown', cost: 9999, supporter: true },
+      { id: 'ring',     emoji: '💍', name: 'Champ Ring',    cost: 9999, supporter: true }
+    ];
+
+    function normalize(str) {
+      return (str || '')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\b(the|a|an|fc|cf|sc|ac|as|rb|us|fk|sk|st)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function buildAnswers(groups) {
+      const map = [];
+      const seen = new Set();
+      for (const pts of [100, 85, 60, 30, 15, 10]) {
+        const list = groups[pts] || [];
+        for (const item of list) {
+          const norm = normalize(item);
+          if (!norm || seen.has(norm)) continue;
+          seen.add(norm);
+          map.push({ text: item, norm, pts });
+        }
+      }
+      return map;
+    }
+
+    /* ================================================================
+       MASSIVE 38-PROMPT SPORTS BANK
+    ================================================================ */
+    const PROMPT_BANK = [
+      /* ===================== 🏈 FOOTBALL (7) ===================== */
+      {
+        id: 'nfl_num1_pick', pack: 'football', category: '🏈 Football',
+        prompt: 'Name a #1 overall NFL Draft pick',
+        hint: 'Go back to the 1970s–1990s linemen, defensive stars, or forgotten QBs like Tim Couch or Steve Bartkowski.',
+        answers: buildAnswers({
+          10: ['Peyton Manning','Eli Manning','Joe Burrow','Trevor Lawrence','Caleb Williams','Cam Newton','Andrew Luck','Matthew Stafford','Baker Mayfield','Kyler Murray','Jared Goff','Jameis Winston','Bryce Young','John Elway','Troy Aikman','Bo Jackson','Terry Bradshaw','Cam Ward'],
+          15: ['JaMarcus Russell','Tim Couch','David Carr','Sam Bradford','Alex Smith','Jadeveon Clowney','Myles Garrett','Travon Walker','Eric Fisher'],
+          30: ['Carson Palmer','Michael Vick','Keyshawn Johnson','Orlando Pace','Peyton Manning','Drew Bledsoe','Vinny Testaverde','Bruce Smith','George Rogers','Earl Campbell','Jim Plunkett','OJ Simpson','O.J. Simpson','Bubba Smith','Mario Williams','Jake Long','Courtney Brown','Ki-Jana Carter','Dan Wilkinson','Russell Maryland','Jeff George'],
+          60: ['Steve Bartkowski','Lee Roy Selmon','Ed Too Tall Jones','John Matuszak','Walt Patulski','Mike Reid','Ron Yary','Tommy Nobis','Tucker Frederickson','Paul Hornung','Billy Sims','Kenneth Sims','Irving Fryar','Aundray Bruce','Tony Mandarich','Steve Emtman','Sean Gilbert'],
+          85: ['Lee Roy Selmon','John Matuszak','Walt Patulski','Tucker Frederickson','Aundray Bruce','Steve Emtman','Kenneth Sims','Terry Baker','Ernie Davis','Angelo Bertelli','Frank Sinkwich','Chuck Bednarik','Leon Hart'],
+          100: ['Walt Patulski','Aundray Bruce','Tucker Frederickson','Steve Emtman','John Matuszak','Angelo Bertelli','Terry Baker']
+        })
+      },
+      {
+        id: 'sb_coach', pack: 'football', category: '🏈 Football',
+        prompt: 'Name a Super Bowl-winning head coach',
+        hint: 'Skip Belichick and Reid—think 1970s/80s champions or single-ring coaches like Brian Billick or Dick Vermeil.',
+        answers: buildAnswers({
+          10: ['Bill Belichick','Belichick','Andy Reid','Reid','Vince Lombardi','Lombardi','Don Shula','Shula','Chuck Noll','Tom Landry','Bill Walsh','Joe Gibbs','Jimmy Johnson','Mike Tomlin','Sean Payton','John Harbaugh','Pete Carroll','Sean McVay','Nick Sirianni'],
+          15: ['John Madden','Madden','Mike Ditka','Ditka','Tony Dungy','Jon Gruden','Mike Holmgren','Bill Parcells','Doug Pederson','Bruce Arians','Mike McCarthy'],
+          30: ['Tom Coughlin','Dick Vermeil','Brian Billick','Gary Kubiak','Tom Flores','George Seifert','Barry Switzer','Hank Stram','Weeb Ewbank','Don McCafferty','Raymond Berry'],
+          60: ['Don McCafferty','Weeb Ewbank','Hank Stram','Tom Flores','George Seifert','Barry Switzer','Brian Billick','Gary Kubiak','Dick Vermeil'],
+          85: ['Don McCafferty','Weeb Ewbank','Hank Stram','Tom Flores'],
+          100: ['Don McCafferty','Weeb Ewbank','Hank Stram']
+        })
+      },
+      {
+        id: 'sb_qb_starter', pack: 'football', category: '🏈 Football',
+        prompt: 'Name a quarterback who has started a Super Bowl',
+        hint: 'Think losing Super Bowl QBs from the 1980s–2000s—Stan Humphries, Neil O\'Donnell, or Kerry Collins!',
+        answers: buildAnswers({
+          10: ['Tom Brady','Patrick Mahomes','Joe Montana','Peyton Manning','Eli Manning','Aaron Rodgers','Drew Brees','John Elway','Terry Bradshaw','Troy Aikman','Steve Young','Ben Roethlisberger','Brett Favre','Russell Wilson','Matthew Stafford','Jalen Hurts','Joe Burrow','Brock Purdy','Josh Allen' /* skip */,'Lamar Jackson' /* skip */].filter(x => !['Josh Allen','Lamar Jackson'].includes(x)),
+          15: ['Dan Marino','Jim Kelly','Nick Foles','Joe Flacco','Trent Dilfer','Cam Newton','Colin Kaepernick','Matt Ryan','Jimmy Garoppolo','Kurt Warner','Joe Namath','Bart Starr','Rex Grossman'],
+          30: ['Donovan McNabb','Jake Delhomme','Brad Johnson','Rich Gannon','Kerry Collins','Steve McNair','Drew Bledsoe','Neil ODonnell','Stan Humphries','Mark Rypien','Jim Everett' /* skip */,'Doug Williams','Phil Simms','Boomer Esiason','Jim McMahon','Tony Eason','Joe Theismann','Ken Anderson','Ron Jaworski','Roger Staubach','Fran Tarkenton','Bob Griese','Johnny Unitas','Len Dawson','Earl Morrall','Ken Stabler','Craig Morton','Billy Kilmer','David Woodley','Vince Ferragamo','Jeff Hostetler','Chris Chandler','Rich Gannon','Matt Hasselbeck'].filter(x => x !== 'Jim Everett'),
+          60: ['David Woodley','Vince Ferragamo','Tony Eason','Stan Humphries','Neil ODonnell','Craig Morton','Billy Kilmer','Kerry Collins','Chris Chandler','Rex Grossman','Jeff Hostetler','Daryle Lamonica','Joe Kapp'],
+          85: ['David Woodley','Vince Ferragamo','Tony Eason','Billy Kilmer','Joe Kapp','Craig Morton','Stan Humphries','Neil ODonnell'],
+          100: ['David Woodley','Vince Ferragamo','Tony Eason','Joe Kapp','Billy Kilmer']
+        })
+      },
+      {
+        id: 'heisman', pack: 'football', category: '🏈 Football',
+        prompt: 'Name a Heisman Trophy winner',
+        hint: 'Pre-1980 winners or defensive/lineman legends like Leon Hart, Larry Kelley, or Johnny Lattner hit 100 pts.',
+        answers: buildAnswers({
+          10: ['Tim Tebow','Joe Burrow','Lamar Jackson','Reggie Bush','Cam Newton','Baker Mayfield','Kyler Murray','Johnny Manziel','Derrick Henry','DeVonta Smith','Bryce Young','Caleb Williams','Jayden Daniels','Travis Hunter','Barry Sanders','Bo Jackson','Marcus Mariota','Jameis Winston','Robert Griffin III','RG3','Fernando Mendoza'],
+          15: ['Doug Flutie','Desmond Howard','Charles Woodson','Archie Griffin','Herschel Walker','OJ Simpson','O.J. Simpson','Matt Leinart','Sam Bradford','Mark Ingram','Troy Smith','Eric Crouch','Jason White','Chris Weinke','Danny Wuerffel'],
+          30: ['Eddie George','Ricky Williams','Ron Dayne','Carson Palmer','Ty Detmer','Gino Torretta','Charlie Ward','Rashaan Salaan','Rashaan Salaam','Vinny Testaverde','Tim Brown','Andre Ware','Desmond Howard','Marcus Allen','George Rogers','Billy Sims','Tony Dorsett','Earl Campbell','Johnny Rodgers','Jim Plunkett','Roger Staubach','Paul Hornung','Doak Walker','Doc Blanchard','Glenn Davis','Nile Kinnick','Jay Berwanger'],
+          60: ['Mike Rozier','Steve Owens','Gary Beban','Steve Spurrier','Mike Garrett','John Huarte','Terry Baker','Ernie Davis','Joe Bellino','Billy Cannon','Pete Dawkins','John David Crow','Howard Cassady','Alan Ameche','Johnny Lattner','Billy Vessels','Dick Kazmaier','Vic Janowicz','Leon Hart','Johnny Lujack','Angelo Bertelli','Frank Sinkwich','Bruce Smith','Tom Harmon','Davey OBrien','Clint Frank','Larry Kelley'],
+          85: ['John Huarte','Mike Garrett','Gary Beban','Pete Dawkins','Alan Ameche','Johnny Lattner','Billy Vessels','Dick Kazmaier','Vic Janowicz','Leon Hart','Johnny Lujack','Frank Sinkwich','Larry Kelley','Davey OBrien','Clint Frank'],
+          100: ['Dick Kazmaier','John Huarte','Billy Vessels','Vic Janowicz','Gary Beban','Larry Kelley','Pete Dawkins']
+        })
+      },
+      {
+        id: 'non_animal_mascot', pack: 'football', category: '🏈 Football',
+        prompt: 'Name a college mascot or nickname that is NOT an animal',
+        hint: 'Think weather, colors, trees, vegetables, or historic laborers like the Boilermakers, Hilltoppers, or Buckeyes.',
+        answers: buildAnswers({
+          10: ['Crimson Tide','Fighting Irish','Spartans','Trojans','Sooners','Mountaineers','Volunteers','Buckeyes','Commodores','Tar Heels','Blue Devils','Cavaliers','Seminoles','Hurricanes','Rebels','Aggies','Cowboys','Cornhuskers','Hoosiers','Jayhawks' /* mythical bird */].filter(x => x !== 'Jayhawks'),
+          15: ['Stanford Tree','Tree','Cardinal','Orange','Syracuse Orange','Green Wave','Big Red','Boilermakers','Demon Deacons','Chanticleers' /* rooster - skip */,'Sun Devils','Ragin Cajuns','Red Storm'].filter(x => x !== 'Chanticleers'),
+          30: ['Minutemen','Midshipmen','Black Knights','Falcons' /* bird */,'Engineers','Golden Hurricane','Mean Green','Red Raiders','Cyclones','Cornhusker','Mountaineer','Rainbow Warriors','Pirates','Buccaneers','Vikings','Knights','Trojan','Spartan','Bearkats' /* animal */,'Blazers','Titans','Zips','Rockets','Thundering Herd' /* buffalo */,'Chippewas','Utes','Illini','Fighting Illini'].filter(x => !['Falcons','Bearkats','Thundering Herd'].includes(x)),
+          60: ['Hilltoppers','Boll Weevils' /* insect */,'Banana Slugs' /* animal */,'Artichokes','Gorloks' /* fictional */,'Sycamores','Salukis' /* dog */,'Billikens','Flashes','Golden Flashes','Colonials','Revolutionaries','Quakers','Diplomats','Engineers','Lumberjacks','Oilers','Miners','Prospector','Gauchos','Matadors','Dons','Waves','Zips','Hokies'].filter(x => !['Boll Weevils','Banana Slugs','Salukis'].includes(x)),
+          85: ['Artichokes','Scottsdale Artichokes','Ephs','Ichabods','Poets','Whittier Poets','Cobbers','Oles','Blue Hose','Presbyterian Blue Hose','Moccasins','Choctaws','Boll','Zips','Flashes','Sycamores','Billikens','Hilltoppers','Rolla Miners'],
+          100: ['Artichokes','Blue Hose','Ichabods','Ephs','Cobbers','Oles','Billikens','Sycamores']
+        })
+      },
+      {
+        id: 'nfl_stadium', pack: 'football', category: '🏈 Football',
+        prompt: 'Name an NFL stadium (current or iconic historic)',
+        hint: 'Classic demolished venues like Three Rivers, Shea, or the Pontiac Silverdome hit 85–100 pts.',
+        answers: buildAnswers({
+          10: ['Lambeau Field','Lambeau','AT&T Stadium','Jerry World','Arrowhead Stadium','Arrowhead','SoFi Stadium','Allegiant Stadium','MetLife Stadium','Soldier Field','Superdome','Caesars Superdome','Mercedes-Benz Stadium','Gillette Stadium','Lincoln Financial Field','Hard Rock Stadium','Lumen Field','CenturyLink Field','Levi Stadium','Levis Stadium','U.S. Bank Stadium','US Bank Stadium'],
+          15: ['Ford Field','Highmark Stadium','Bills Stadium','Raymond James Stadium','Bank of America Stadium','State Farm Stadium','NRG Stadium','Empower Field','Mile High','Paycor Stadium','Acrisure Stadium','Heinz Field','M&T Bank Stadium','Lucas Oil Stadium','Nissan Stadium','EverBank Stadium','Northwest Stadium','FedExField'],
+          30: ['Cleveland Browns Stadium','Huntington Bank Field','FirstEnergy Stadium','Candlestick Park','Qualcomm Stadium','Oakland Coliseum','RingCentral Coliseum','Georgia Dome','RCA Dome','Hoosier Dome','Hubert H Humphrey Metrodome','Metrodome','Giants Stadium','RFK Stadium','Texas Stadium','Orange Bowl','Mile High Stadium','Veterans Stadium','Astrodome','Kingdome'],
+          60: ['Three Rivers Stadium','Pontiac Silverdome','Silverdome','Riverfront Stadium','Cinergy Field','Tampa Stadium','The Sombrero','Foxboro Stadium','Rich Stadium','Fulton County Stadium','Memorial Stadium','Rubber Bowl','Kezar Stadium','Shea Stadium','Polo Grounds','Comiskey Park','Tiger Stadium','County Stadium'],
+          85: ['Kezar Stadium','Pontiac Silverdome','Three Rivers Stadium','Riverfront Stadium','Foxboro Stadium','Tampa Stadium','Fulton County Stadium','Wrigley Field','Civic Stadium','War Memorial Stadium','Tulane Stadium'],
+          100: ['Kezar Stadium','War Memorial Stadium','Tulane Stadium','Civic Stadium','Foxboro Stadium','Tampa Stadium']
+        })
+      },
+      {
+        id: 'hof_wr_te', pack: 'football', category: '🏈 Football',
+        prompt: 'Name a Pro Football Hall of Fame WR or TE',
+        hint: '1950s–1970s pass catchers like Dante Lavelli, Raymond Berry, Charlie Joiner, or Tommy McDonald score huge.',
+        answers: buildAnswers({
+          10: ['Jerry Rice','Randy Moss','Terrell Owens','TO','Calvin Johnson','Megatron','Tony Gonzalez','Shannon Sharpe','Rob Gronkowski' /* active/eligible check */,'Mike Ditka','Michael Irvin','Cris Carter','Marvin Harrison','Tim Brown','Isaac Bruce','Andre Johnson','Antonio Gates','Kellen Winslow','John Mackey','Ozzie Newsome','Lynn Swann','John Stallworth'].filter(x => x !== 'Rob Gronkowski'),
+          15: ['Steve Largent','Art Monk','Fred Biletnikoff','Lance Alworth','Paul Warfield','Don Hutson','Andre Reed','James Lofton','Sterling Sharpe','Dave Casper','Mike Haynes' /* CB */].filter(x => x !== 'Mike Haynes'),
+          30: ['Raymond Berry','Charlie Joiner','Tommy McDonald','Charley Taylor','Bob Hayes','Harold Carmichael','Drew Pearson','Cliff Branch','Jackie Smith','Charlie Sanders','Pete Pihos','Elroy Hirsch','Crazy Legs Hirsch','Tom Fears','Dante Lavelli'],
+          60: ['Don Maynard','Bobby Mitchell','Lenny Moore','Wayne Millner','Mac Speedie','Dub Jones','Gino Cappelletti' /* not HOF WR */,'Bill Hewitt','Ken Houston' /* S */,'Dave Wilcox' /* LB */].filter(x => !['Gino Cappelletti','Ken Houston','Dave Wilcox'].includes(x)),
+          85: ['Pete Pihos','Wayne Millner','Dante Lavelli','Bill Hewitt','Tom Fears','Tommy McDonald','Elroy Hirsch','Don Maynard','Jackie Smith'],
+          100: ['Wayne Millner','Bill Hewitt','Pete Pihos','Tom Fears','Dante Lavelli','Tommy McDonald']
+        })
+      },
+
+      /* ===================== 🏀 BASKETBALL (7) ===================== */
+      {
+        id: 'nba_finals_mvp', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name an NBA Finals MVP winner',
+        hint: 'Skip Jordan and LeBron—1970s/80s role-players like Cedric Maxwell, Jo Jo White, or Dennis Johnson win big.',
+        answers: buildAnswers({
+          10: ['Michael Jordan','Jordan','LeBron James','LeBron','Kobe Bryant','Kobe','Stephen Curry','Steph Curry','Curry','Kevin Durant','Durant','Shaquille ONeal','Shaq','Magic Johnson','Larry Bird','Tim Duncan','Nikola Jokic','Jokic','Giannis Antetokounmpo','Giannis','Kawhi Leonard','Dwyane Wade','Jaylen Brown','Jayson Tatum' /* JB won 2024 */,'Shai Gilgeous-Alexander','SGA'].filter(x => x !== 'Jayson Tatum'),
+          15: ['Andre Iguodala','Iguodala','Dirk Nowitzki','Paul Pierce','Tony Parker','Chauncey Billups','Hakeem Olajuwon','Isiah Thomas','Kareem Abdul-Jabbar','Jerry West','Bill Russell' /* no FMVP */].filter(x => x !== 'Bill Russell'),
+          30: ['James Worthy','Moses Malone','Willis Reed','Rick Barry','John Havlicek','Wilt Chamberlain','Bill Walton','Wes Unseld','Dennis Johnson','Cedric Maxwell','Jo Jo White','Joe Dumars'],
+          60: ['Cedric Maxwell','Jo Jo White','Dennis Johnson','Wes Unseld','Bill Walton','Joe Dumars','Rick Barry'],
+          85: ['Cedric Maxwell','Jo Jo White','Dennis Johnson','Wes Unseld'],
+          100: ['Cedric Maxwell','Jo Jo White','Dennis Johnson']
+        })
+      },
+      {
+        id: 'nba_num1_pick', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name a #1 overall NBA Draft pick',
+        hint: 'Think forgotten busts or 1970s–90s picks like Pervis Ellison, Danny Manning, Michael Olowokandi, or Mychal Thompson.',
+        answers: buildAnswers({
+          10: ['LeBron James','Michael Jordan' /* #3! */,'Victor Wembanyama','Wemby','Zion Williamson','Anthony Edwards','Anthony Davis','Kyrie Irving','Shaquille ONeal','Magic Johnson','Kareem Abdul-Jabbar','Tim Duncan','Allen Iverson','Yao Ming','Dwight Howard','Derrick Rose','Blake Griffin','Karl-Anthony Towns','KAT','Ben Simmons','Cade Cunningham','Paolo Banchero','Zaccharie Risacher','Cooper Flagg'].filter(x => x !== 'Michael Jordan'),
+          15: ['Anthony Bennett','Greg Oden','Kwame Brown','Markelle Fultz','Deandre Ayton','Andrew Wiggins','John Wall','Andrea Bargnani','Elton Brand','Kenyon Martin'],
+          30: ['Hakeem Olajuwon','Patrick Ewing','David Robinson','Chris Webber','Glenn Robinson','Larry Johnson','Derrick Coleman','Brad Daugherty','Ralph Sampson','James Worthy','Bill Walton','Elvin Hayes','Oscar Robertson','Elgin Baylor','Bob Boozer','Hot Rod Hundley','Mark Aguirre','Andrew Bogut'],
+          60: ['Michael Olowokandi','Joe Smith','Pervis Ellison','Danny Manning','Mychal Thompson','Kent Benson','John Lucas','David Thompson','Doug Collins','Austin Carr','Bob Lanier','Lew Alcindor','Cazzie Russell','Fred Hetzel','Art Heyman','Walt Bellamy','Sihugo Green','Dick Ricketts','Frank Selvy','Clifton McNeely','Charlie Share','Mark Workman'],
+          85: ['Pervis Ellison','Kent Benson','Mychal Thompson','Michael Olowokandi','Joe Smith','Fred Hetzel','Art Heyman','Cazzie Russell','Sihugo Green','Dick Ricketts','Frank Selvy','Clifton McNeely','Charlie Share','Mark Workman'],
+          100: ['Clifton McNeely','Mark Workman','Charlie Share','Dick Ricketts','Sihugo Green','Kent Benson','Pervis Ellison']
+        })
+      },
+      {
+        id: 'nba_champ_coach', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name an NBA championship-winning head coach',
+        hint: 'Old-school legends like Red Holzman, K.C. Jones, Alex Hannum, or Bill Sharman hit 85–100 pts.',
+        answers: buildAnswers({
+          10: ['Phil Jackson','Gregg Popovich','Pop','Steve Kerr','Red Auerbach','Pat Riley','Erik Spoelstra','Spo','Doc Rivers','Nick Nurse','Frank Vogel','Mike Budenholzer','Michael Malone','Joe Mazzulla','Mark Daigneault','Tyronn Lue','Ty Lue','Rick Carlisle'],
+          15: ['Larry Brown','Rudy Tomjanovich','Chuck Daly','Lenny Wilkens','Tom Heinsohn','Billy Cunningham','Paul Westhead','Al Attles'],
+          30: ['KC Jones','K.C. Jones','Bill Sharman','Red Holzman','Alex Hannum','John Kundla','Jack Ramsay','Dick Motta','Bill Russell','George Senesky','Buddy Jeannette','Ed Gottlieb','Al Cervi'],
+          60: ['Alex Hannum','John Kundla','Jack Ramsay','Dick Motta','Al Attles','Paul Westhead','Red Holzman','KC Jones','Bill Sharman','George Senesky','Buddy Jeannette','Ed Gottlieb','Al Cervi'],
+          85: ['George Senesky','Buddy Jeannette','Ed Gottlieb','Al Cervi','John Kundla','Alex Hannum','Dick Motta'],
+          100: ['George Senesky','Buddy Jeannette','Ed Gottlieb','Al Cervi']
+        })
+      },
+      {
+        id: 'ncaa_bball_champ', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name a school that won the men\'s NCAA basketball championship',
+        hint: '1930s–1960s champs like La Salle, Holy Cross, CCNY, San Francisco, or Loyola Chicago win huge.',
+        answers: buildAnswers({
+          10: ['UCLA','Kentucky','North Carolina','UNC','Duke','UConn','Connecticut','Kansas','Indiana','Villanova','Michigan State','Louisville','Florida','Syracuse','Georgetown','Michigan','Baylor','Virginia','Gonzaga' /* never won */].filter(x => x !== 'Gonzaga'),
+          15: ['Maryland','Arkansas','Arizona','UNLV','NC State','Texas Tech' /* never won */,'Houston' /* check */,'Butler' /* never won */,'Loyola Chicago','Ohio State','Cincinnati','Oklahoma State','Wisconsin','Stanford','Oregon','California','Utah'].filter(x => !['Texas Tech','Butler','Houston'].includes(x)),
+          30: ['San Francisco','Marquette','UTEP','Texas Western','Holy Cross','La Salle','CCNY','Wyoming','DePaul' /* NIT only */,'Bradley' /* no */,'Wichita State' /* no */,'Providence' /* no */].filter(x => !['DePaul','Bradley','Wichita State','Providence'].includes(x)),
+          60: ['UTEP','Texas Western','San Francisco','Holy Cross','La Salle','CCNY','Loyola Chicago','Oklahoma A&M'],
+          85: ['CCNY','La Salle','Holy Cross','San Francisco','Oklahoma A&M','Texas Western'],
+          100: ['CCNY','La Salle','Holy Cross','Oklahoma A&M']
+        })
+      },
+      {
+        id: 'olympic_bball_medal', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name a country that has won an Olympic basketball medal',
+        hint: 'European & South American podium finishes like Lithuania, Yugoslavia, Brazil, Croatia, or Uruguay go deep.',
+        answers: buildAnswers({
+          10: ['USA','United States','France','Spain','Australia','Serbia','Canada','Argentina','Germany','Japan','China','Brazil'],
+          15: ['Greece','Russia','Italy','Lithuania','Croatia','Mexico'],
+          30: ['Soviet Union','USSR','Yugoslavia','Uruguay','Cuba','South Korea','Bulgaria','Czechoslovakia','Poland','Unified Team'],
+          60: ['Uruguay','Cuba','Bulgaria','Czechoslovakia','Poland','South Korea','Unified Team','Yugoslavia'],
+          85: ['Uruguay','Cuba','Bulgaria','Czechoslovakia','Poland'],
+          100: ['Bulgaria','Czechoslovakia','Poland','Cuba','Uruguay']
+        })
+      },
+      {
+        id: 'wnba_mvp', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name a WNBA MVP winner',
+        hint: 'Early-2000s stars like Yolanda Griffith, Cynthia Cooper, Tina Charles, or Sylvia Fowles score big.',
+        answers: buildAnswers({
+          10: ['Aja Wilson','A\'ja Wilson','Breanna Stewart','Stewie','Candace Parker','Diana Taurasi','Maya Moore','Elena Delle Donne','Lisa Leslie','Lauren Jackson','Sheryl Swoopes','Caitlin Clark' /* skip if unconfirmed */].filter(x => x !== 'Caitlin Clark'),
+          15: ['Jonquel Jones','Sylvia Fowles','Nneka Ogwumike','Tina Charles','Tamika Catchings'],
+          30: ['Cynthia Cooper','Yolanda Griffith','Lauren Jackson','Lisa Leslie','Sheryl Swoopes','Tina Charles','Nneka Ogwumike'],
+          60: ['Yolanda Griffith','Cynthia Cooper','Sylvia Fowles','Nneka Ogwumike'],
+          85: ['Yolanda Griffith','Cynthia Cooper'],
+          100: ['Yolanda Griffith','Cynthia Cooper']
+        })
+      },
+      {
+        id: 'bball_move_stat', pack: 'basketball', category: '🏀 Basketball',
+        prompt: 'Name a basketball move, play, or advanced stat',
+        hint: 'Modern coaching terminology like Peel Switch, Spain Pick & Roll, or Dunker Spot hits 100 pts.',
+        answers: buildAnswers({
+          10: ['Dunk','Slam Dunk','Three Pointer','Layup','Rebound','Assist','Steal','Block','Foul','Free Throw','Travel','Double Dribble','Alley Oop','Fadeaway','Crossover','Eurostep','Airball','Brick','Swish','Turnover','Jump Shot','Hook Shot','Screen','Pick and Roll'],
+          15: ['Flop','Triple Double','Quadruple Double','Goaltending','Technical Foul','Flagrant Foul','Buzzer Beater','Backcourt Violation','Shot Clock Violation','Step Back','Floater'],
+          30: ['Fast Break','Post Up','Teardrop','Skyhook','Finger Roll','Tip In','Putback','Box Out','Zone Defense','Man to Man','Full Court Press','Double Team','Give and Go','Isolation','Iso','Sixth Man','And One','Charge','Blocking Foul','Three Seconds','Palming','Carrying','Jump Ball','Backdoor Cut'],
+          60: ['Effective Field Goal','True Shooting','PER','Usage Rate','Box Plus Minus','VORP','Win Shares','Defensive Rating','Offensive Rating','Drop Coverage','Hedge','Ice','Spain Pick and Roll','Horns','Princeton Offense','Triangle Offense','Motion Offense','Ghost Screen','Flare Screen','Pin Down','Short Roll','Elbow','Nail','Dunker Spot'],
+          85: ['Five by Five','Sombor Shuffle','Shammgod','Shamgod','Hezi','Jelly','Smitty','Zipper Cut','Iverson Cut','UCLA Cut','Wedge Screen','Stagger Screen','Ram Screen','Blitz','Show and Recover','Peel Switch','Scram Switch','X Out','Hockey Assist','Secondary Assist','Defensive Three Seconds'],
+          100: ['Peel Switch','Scram Switch','Ram Screen','Sombor Shuffle','Smitty','Spain Pick and Roll','Dunker Spot']
+        })
+      },
+
+      /* ===================== ⚾ BASEBALL (6) ===================== */
+      {
+        id: 'mlb_3000_hits', pack: 'baseball', category: '⚾ Baseball',
+        prompt: 'Name an MLB player with 3,000+ career hits',
+        hint: 'Pre-1930 pioneers like Cap Anson, Sam Rice, Paul Waner, or Lajoie hit 85–100 pts.',
+        answers: buildAnswers({
+          10: ['Pete Rose','Ty Cobb','Hank Aaron','Derek Jeter','Ichiro','Ichiro Suzuki','Alex Rodriguez','A-Rod','Albert Pujols','Miguel Cabrera','Miguel','Willie Mays','Stan Musial','Roberto Clemente','Cal Ripken','Cal Ripken Jr','Tony Gwynn','Wade Boggs','George Brett','Rickey Henderson'],
+          15: ['Adrian Beltre','Craig Biggio','Paul Molitor','Robin Yount','Dave Winfield','Eddie Murray','Carl Yastrzemski','Lou Brock','Rod Carew','Pete Rose'],
+          30: ['Rafael Palmeiro','Al Kaline','Tris Speaker','Honus Wagner','Eddie Collins','Nap Lajoie','Paul Waner','Cap Anson','Sam Rice','Freddie Freeman' /* <3k */].filter(x => x !== 'Freddie Freeman'),
+          60: ['Cap Anson','Sam Rice','Paul Waner','Nap Lajoie','Eddie Collins','Tris Speaker','Rafael Palmeiro','Al Kaline'],
+          85: ['Sam Rice','Cap Anson','Paul Waner','Nap Lajoie','Eddie Collins'],
+          100: ['Sam Rice','Cap Anson','Paul Waner','Nap Lajoie']
+        })
+      },
+      {
+        id: 'cy_young', pack: 'baseball', category: '⚾ Baseball',
+        prompt: 'Name a Cy Young Award winner',
+        hint: 'One-off winners like Pete Vuckovich, LaMarr Hoyt, Mike McCormick, or Steve Bedrosian are pure gold.',
+        answers: buildAnswers({
+          10: ['Clayton Kershaw','Justin Verlander','Max Scherzer','Jacob deGrom','Gerrit Cole','Blake Snell','Paul Skenes','Tarik Skubal','Chris Sale','Sandy Alcantara','Corbin Burnes','Robbie Ray','Shane Bieber','Trevor Bauer','Randy Johnson','Pedro Martinez','Greg Maddux','Roger Clemens','Sandy Koufax','Bob Gibson','Tom Seaver','Nolan Ryan' /* NEVER won! */].filter(x => x !== 'Nolan Ryan'),
+          15: ['Zack Greinke','Felix Hernandez','King Felix','Corey Kluber','Dallas Keuchel','Jake Arrieta','R.A. Dickey','RA Dickey','Roy Halladay','CC Sabathia','Tim Lincecum','Johan Santana','Barry Zito','Eric Gagne'],
+          30: ['Rick Porcello','Jake Peavy','Brandon Webb','Bartolo Colon','Chris Carpenter','Mark Davis','Dwight Gooden','Doc Gooden','Orel Hershiser','Bret Saberhagen','Fernando Valenzuela','Rollie Fingers','Vida Blue','Catfish Hunter','Gaylord Perry','Jim Palmer','Fergie Jenkins','Steve Carlton','Don Drysdale','Whitey Ford','Early Wynn','Bob Turley','Don Newcombe'],
+          60: ['Pete Vuckovich','LaMarr Hoyt','Steve Bedrosian','Mike McCormick','Mike Flanagan','John Denny','Mark Davis','Willie Hernandez','Rick Sutcliffe','Mike Cuellar','Vern Law','Dean Chance','Sparky Lyle','Pat Hentgen','Jack McDowell','Doug Drabek','Frank Viola','Bob Welch','LaMarr Hoyt','Esteban Loaiza' /* no */].filter(x => x !== 'Esteban Loaiza'),
+          85: ['Pete Vuckovich','LaMarr Hoyt','Steve Bedrosian','Mike McCormick','Mike Flanagan','John Denny','Willie Hernandez','Vern Law','Dean Chance','Bob Turley'],
+          100: ['Mike McCormick','Steve Bedrosian','Pete Vuckovich','LaMarr Hoyt','John Denny','Vern Law','Dean Chance']
+        })
+      },
+      {
+        id: 'mlb_ballpark', pack: 'baseball', category: '⚾ Baseball',
+        prompt: 'Name an MLB ballpark (current or iconic historic)',
+        hint: 'Old stadiums like Griffith Stadium, Crosley Field, Ebbets Field, or Tiger Stadium score huge.',
+        answers: buildAnswers({
+          10: ['Fenway Park','Fenway','Wrigley Field','Wrigley','Dodger Stadium','Yankee Stadium','Oracle Park','Coors Field','Camden Yards','PNC Park','Petco Park','Minute Maid Park','Daikin Park','Citizens Bank Park','Citi Field','Truist Park','T-Mobile Park','Busch Stadium','Angel Stadium','Globe Life Field'],
+          15: ['Tropicana Field','Oakland Coliseum','Rate Field','Guaranteed Rate Field','Comiskey Park','Progressive Field','Jacobs Field','Great American Ball Park','Target Field','Kauffman Stadium','Comerica Park','American Family Field','Miller Park','LoanDepot Park','Nationals Park','Rogers Centre','Chase Field','Sutter Health Park'],
+          30: ['Shea Stadium','Polo Grounds','Ebbets Field','Old Yankee Stadium','Veterans Stadium','Three Rivers Stadium','Riverfront Stadium','Astrodome','Kingdome','Candlestick Park','Qualcomm Stadium','Jack Murphy Stadium','RFK Stadium','Exhibition Stadium','Olympic Stadium','Turner Field','Fulton County Stadium','Tiger Stadium','County Stadium','Memorial Stadium','Crosley Field','Forbes Field','Shibe Park','Sportsmans Park'],
+          60: ['Griffith Stadium','Braves Field','League Park','Robison Field','West Side Park','Huntington Avenue Grounds','Baker Bowl','Navin Field','Briggs Stadium','Jarry Park','Seals Stadium','Wrigley Field LA','Sick Stadium','Sicks Stadium','Mile High Stadium','Arlington Stadium','Metropolitan Stadium','Municipal Stadium'],
+          85: ['Griffith Stadium','Braves Field','League Park','Baker Bowl','Jarry Park','Sicks Stadium','Huntington Avenue Grounds','Robison Field','West Side Park'],
+          100: ['Robison Field','Baker Bowl','Huntington Avenue Grounds','Sicks Stadium','Jarry Park','League Park']
+        })
+      },
+      {
+        id: 'bb_pitch_deep', pack: 'baseball', category: '⚾ Baseball',
+        prompt: 'Name a baseball pitch type or illegal pitch',
+        hint: 'Think Splinker, Shuuto, Fosh, Death Ball, or banned 1920s pitches like the Emery Ball.',
+        answers: buildAnswers({
+          10: ['Fastball','Four Seam Fastball','Curveball','Curve','Slider','Changeup','Knuckleball','Cutter','Sinker','Splitter'],
+          15: ['Sweeper','Eephus','Forkball','Screwball','Two Seam Fastball','Slurve','Knuckle Curve'],
+          30: ['Circle Change','Palmball','Vulcan Change','Rising Fastball','Backdoor Slider','12-6 Curveball','Power Curve','Gyro Slider','Kick Change'],
+          60: ['Gyroball','Shuuto','Emery Ball','Spitball','Shine Ball','Scuffball','Death Ball','Splinker','Sweep Curve','Fosh','Fosh Ball'],
+          85: ['Splinker','Kick Change','Vulcan Change','Shuuto','Fosh','Death Ball','Gyroball','Emery Ball','Shine Ball'],
+          100: ['Splinker','Shuuto','Fosh','Death Ball','Emery Ball','Shine Ball']
+        })
+      },
+      {
+        id: 'mlb_mvp', pack: 'baseball', category: '⚾ Baseball',
+        prompt: 'Name an MLB MVP winner (AL or NL)',
+        hint: 'Surprise winners from the 1960s–1980s like Zoilo Versalles, Terry Pendleton, or George Bell score 85–100 pts.',
+        answers: buildAnswers({
+          10: ['Shohei Ohtani','Ohtani','Aaron Judge','Judge','Mike Trout','Mookie Betts','Bryce Harper','Freddie Freeman','Ronald Acuna','Acuna','Barry Bonds','Ken Griffey Jr','Derek Jeter' /* never won! */,'Alex Rodriguez','Albert Pujols','Miguel Cabrera','Ichiro','Babe Ruth','Lou Gehrig','Willie Mays','Hank Aaron','Mickey Mantle','Jackie Robinson','Ted Williams'].filter(x => x !== 'Derek Jeter'),
+          15: ['Joey Votto','Andrew McCutchen','Josh Donaldson','Kris Bryant','Christian Yelich','Cody Bellinger','Jose Abreu','Paul Goldschmidt','Ryan Braun','Dustin Pedroia','Ryan Howard','Jimmy Rollins','Justin Morneau','Sammy Sosa','Mark McGwire','Jose Canseco'],
+          30: ['Joe Mauer','Vladimir Guerrero','David Ortiz' /* never won */,'Jeff Bagwell','Frank Thomas','Larry Walker','Mo Vaughn','Ken Caminiti','Juan Gonzalez','Terry Pendleton','Kirk Gibson','George Bell','Kevin Mitchell','Willie McGee','Dale Murphy','Robin Yount','Cal Ripken','George Brett','Mike Schmidt','Keith Hernandez','Dave Parker','Jim Rice','Joe Morgan','Johnny Bench','Pete Rose','Roberto Clemente','Stan Musial','Joe DiMaggio','Jimmie Foxx','Ty Cobb','Walter Johnson'].filter(x => x !== 'David Ortiz'),
+          60: ['Zoilo Versalles','Dick Groat','Bob Shantz','Jim Konstanty','Hank Sauer','Jackie Jensen','Elston Howard','Ken Boyer','Orlando Cepeda','Jeff Burroughs','Don Baylor','Willie Hernandez','Maury Wills','Roger Maris','Nellie Fox','Bucky Walters','Dolph Camilli','Spud Chandler','Hal Newhouser','Marty Marion','Phil Rizzuto','Ernie Lombardi','Gabby Hartnett','Chuck Klein'],
+          85: ['Zoilo Versalles','Jim Konstanty','Hank Sauer','Dick Groat','Bob Shantz','Jeff Burroughs','Spud Chandler','Dolph Camilli','Marty Marion','Bucky Walters','Gabby Hartnett','Terry Pendleton','George Bell','Ken Caminiti'],
+          100: ['Zoilo Versalles','Jim Konstanty','Hank Sauer','Spud Chandler','Dolph Camilli','Jeff Burroughs','Bob Shantz']
+        })
+      },
+      {
+        id: 'ws_manager', pack: 'baseball', category: '⚾ Baseball',
+        prompt: 'Name a World Series-winning manager',
+        hint: 'Pre-1980 skippers like Ralph Houk, Eddie Stanky (no), Bucky Harris, or Bill McKechnie go way down.',
+        answers: buildAnswers({
+          10: ['Joe Torre','Tony La Russa','Bruce Bochy','Terry Francona','Dave Roberts','Dusty Baker','Bobby Cox','Sparky Anderson','Casey Stengel','Joe Maddon','Joe Girardi','A.J. Hinch','AJ Hinch','Alex Cora','Brian Snitker','Mike Scioscia','Ozzie Guillen'],
+          15: ['Tommy Lasorda','Lou Piniella','Jim Leyland','Ned Yost','Charlie Manuel','Bob Melvin' /* no */,'Davey Martinez','Cito Gaston','Buck Showalter' /* no */,'Earl Weaver','Whitey Herzog','Billy Martin','Leo Durocher'].filter(x => !['Bob Melvin','Buck Showalter'].includes(x)),
+          30: ['Joe McCarthy','Connie Mack','John McGraw','Miller Huggins','Walter Alston','Ralph Houk','Dick Williams','Bucky Harris','Bill McKechnie','Al Lopez' /* no */,'Hank Bauer','Johnny Keane','Gil Hodges','Danny Murtaugh','Billy Southworth','Frankie Frisch','Burt Shotton','Fred Haney','Joe Cronin','Red Schoendienst','Tom Kelly','Jack McKeon','Bob Brenly','Davey Johnson','Chuck Tanner'].filter(x => x !== 'Al Lopez'),
+          60: ['Miller Huggins','Bill McKechnie','Bucky Harris','Hank Bauer','Johnny Keane','Billy Southworth','Fred Haney','Burt Shotton','Pat Moran','George Stallings','Bill Carrigan','Fielder Jones','Jimmy Collins','Frank Chance','Steve ONeill','Eddie Dyer','Fred Clarke','Jake Stahl'],
+          85: ['Pat Moran','George Stallings','Bill Carrigan','Fielder Jones','Jake Stahl','Steve ONeill','Eddie Dyer','Hank Bauer','Johnny Keane','Burt Shotton','Fred Haney'],
+          100: ['Pat Moran','George Stallings','Bill Carrigan','Jake Stahl','Eddie Dyer','Steve ONeill']
+        })
+      },
+
+      /* ===================== ⚽ SOCCER (6) ===================== */
+      {
+        id: 'ucl_winner', pack: 'soccer', category: '⚽ Soccer',
+        prompt: 'Name a club that has won the UEFA Champions League / European Cup',
+        hint: 'One-time historic champions like Steaua Bucharest, Red Star Belgrade, Feyenoord, or Hamburg win huge.',
+        answers: buildAnswers({
+          10: ['Real Madrid','Barcelona','Barca','Bayern Munich','Bayern','Liverpool','AC Milan','Inter Milan','Inter','Manchester United','Man United','Chelsea','Manchester City','Man City','Juventus','Juve','Ajax','PSG','Paris Saint-Germain'],
+          15: ['Borussia Dortmund','Dortmund','Porto','Benfica','Celtic','Marseille','Nottingham Forest','Aston Villa','PSV','PSV Eindhoven','Feyenoord'],
+          30: ['Hamburg','Hamburger SV','Steaua Bucharest','FCSB','Red Star Belgrade','Crvena Zvezda','Celtic','Benfica','Nottingham Forest','Aston Villa'],
+          60: ['Steaua Bucharest','Red Star Belgrade','Hamburg','Hamburger SV','Feyenoord','PSV Eindhoven','Marseille'],
+          85: ['Steaua Bucharest','Red Star Belgrade','Hamburger SV','Feyenoord'],
+          100: ['Steaua Bucharest','Red Star Belgrade','Hamburger SV']
+        })
+      },
+      {
+        id: 'wc_semi', pack: 'soccer', category: '⚽ Soccer',
+        prompt: 'Name a country that reached a men\'s FIFA World Cup semifinal',
+        hint: 'Early or surprise semifinalists like Bulgaria (1994), Turkey (2002), South Korea (2002), or USA (1930)!',
+        answers: buildAnswers({
+          10: ['Brazil','Argentina','France','Germany','West Germany','Italy','Spain','England','Portugal','Netherlands','Holland','Uruguay','Croatia','Belgium'],
+          15: ['Morocco','South Korea','USA','United States','Sweden','Poland','Turkey'],
+          30: ['Bulgaria','Chile','Austria','Hungary','Czechoslovakia','Yugoslavia','Soviet Union','USSR','Czech Republic' /* as Czechoslovakia */],
+          60: ['Bulgaria','Turkey','Chile','Austria','Hungary','Czechoslovakia','Yugoslavia','Soviet Union'],
+          85: ['Bulgaria','Chile','Austria','Czechoslovakia','Yugoslavia'],
+          100: ['Bulgaria','Austria','Chile','Czechoslovakia']
+        })
+      },
+      {
+        id: 'ballon_dor_deep', pack: 'soccer', category: '⚽ Soccer',
+        prompt: 'Name a Ballon d\'Or winner',
+        hint: 'Dive back to the 1960s–1980s for Allan Simonsen, Igor Belanov, Florian Albert, or Josef Masopust.',
+        answers: buildAnswers({
+          10: ['Lionel Messi','Messi','Cristiano Ronaldo','Ronaldo','CR7','Kaka','Ronaldinho','Zinedine Zidane','Zidane','Luka Modric','Modric','Karim Benzema','Benzema','Rodri','Ousmane Dembele'],
+          15: ['Ronaldo Nazario','R9','Johan Cruyff','Cruyff','Michel Platini','Marco van Basten','Fabio Cannavaro','Michael Owen','George Weah','Lev Yashin'],
+          30: ['Franz Beckenbauer','Beckenbauer','Eusebio','Bobby Charlton','George Best','Gerd Muller','Rivaldo','Luis Figo','Andriy Shevchenko','Pavel Nedved','Lothar Matthaus','Roberto Baggio','Ruud Gullit','Karl-Heinz Rummenigge','Paolo Rossi'],
+          60: ['Alfredo Di Stefano','Stanley Matthews','Raymond Kopa','Luis Suarez Miramontes','Denis Law','Gianni Rivera','Oleg Blokhin','Allan Simonsen','Igor Belanov','Jean-Pierre Papin','Hristo Stoichkov','Matthias Sammer'],
+          85: ['Josef Masopust','Florian Albert','Omar Sivori','Igor Belanov','Allan Simonsen','Oleg Blokhin','Matthias Sammer'],
+          100: ['Allan Simonsen','Florian Albert','Igor Belanov','Josef Masopust','Omar Sivori']
+        })
+      },
+      {
+        id: 'epl_golden_boot', pack: 'soccer', category: '⚽ Soccer',
+        prompt: 'Name a Premier League Golden Boot winner',
+        hint: 'Shared winners or 1990s stars like Chris Sutton, Dion Dublin, Kevin Phillips, or Teddy Sheringham hit 85–100.',
+        answers: buildAnswers({
+          10: ['Erling Haaland','Haaland','Mohamed Salah','Salah','Harry Kane','Kane','Thierry Henry','Henry','Cristiano Ronaldo','Ronaldo','Alan Shearer','Shearer','Didier Drogba','Drogba','Sergio Aguero','Aguero','Luis Suarez','Suarez','Son Heung-min','Son','Jamie Vardy','Vardy'],
+          15: ['Robin van Persie','van Persie','Pierre-Emerick Aubameyang','Aubameyang','Sadio Mane','Mane','Michael Owen','Ruud van Nistelrooy','Dimitar Berbatov','Carlos Tevez','Nicolas Anelka','Andy Cole','Andrew Cole'],
+          30: ['Jimmy Floyd Hasselbaink','Dwight Yorke','Dion Dublin','Chris Sutton','Kevin Phillips','Teddy Sheringham','Les Ferdinand','Robbie Fowler' /* no */,'Wayne Rooney' /* no */].filter(x => !['Robbie Fowler','Wayne Rooney'].includes(x)),
+          60: ['Kevin Phillips','Dion Dublin','Chris Sutton','Teddy Sheringham','Jimmy Floyd Hasselbaink','Dwight Yorke','Nicolas Anelka','Dimitar Berbatov'],
+          85: ['Kevin Phillips','Dion Dublin','Chris Sutton','Teddy Sheringham'],
+          100: ['Kevin Phillips','Dion Dublin','Chris Sutton']
+        })
+      },
+      {
+        id: 'soccer_stadium', pack: 'soccer', category: '⚽ Soccer',
+        prompt: 'Name a famous soccer stadium',
+        hint: 'Look beyond Wembley and Camp Nou—South American, German, or Scottish cathedrals go deep.',
+        answers: buildAnswers({
+          10: ['Wembley','Camp Nou','Spotify Camp Nou','Santiago Bernabeu','Bernabeu','Old Trafford','Anfield','Emirates Stadium','Etihad Stadium','Stamford Bridge','Allianz Arena','San Siro','Maracana','Parc des Princes','Tottenham Hotspur Stadium'],
+          15: ['Signal Iduna Park','Westfalenstadion','La Bombonera','El Monumental','Estadio Azteca','Azteca','Johan Cruyff Arena','Stadio Olimpico','St James Park','Celtic Park','Ibrox'],
+          30: ['Metropolitano','Wanda Metropolitano','Mestalla','Sanchez Pizjuan','San Mames','Dragao','Estadio da Luz','Jose Alvalade','Diego Armando Maradona Stadium','Stadio San Paolo','Allianz Stadium','Velodrome','Groupama Stadium','Veltins Arena','Olympiastadion','De Kuip','Philips Stadion','Villa Park','Goodison Park','Elland Road','Hillsborough','Craven Cottage','Selhurst Park','Hampden Park','Aviva Stadium'],
+          60: ['La Rosaleda','El Molinon','Riazor','Balaidos','Stade de France','Stade Louis II','Stade Geoffroy Guichard','Bramall Lane','Molineux','Fratton Park','Loftus Road','Portman Road','Carrow Road','Ewood Park','Centenario','Estadio Centenario','Morumbi','Mineirao','Arena Corinthians','Estadio Nacional','Saitama Stadium','Azadi Stadium','Salt Lake Stadium','Gelora Bung Karno'],
+          85: ['Estadio Centenario','Azadi Stadium','Salt Lake Stadium','El Molinon','Stade Geoffroy Guichard','Fratton Park','Bramall Lane','De Kuip','San Mames','Riazor','Gelora Bung Karno'],
+          100: ['Azadi Stadium','Salt Lake Stadium','El Molinon','Stade Geoffroy Guichard','Estadio Centenario','Gelora Bung Karno']
+        })
+      },
+      {
+        id: 'soccer_term_deep', pack: 'soccer', category: '⚽ Soccer',
+        prompt: 'Name a soccer tactical term, role, or skill move',
+        hint: 'German/Italian role names like Raumdeuter, Mezzala, Carrilero, or Zona Mista hit 85–100 pts.',
+        answers: buildAnswers({
+          10: ['Goal','Penalty','Corner','Offside','Red Card','Yellow Card','Free Kick','Throw In','Header','Volley','Bicycle Kick','Nutmeg','Hat Trick','Clean Sheet','Own Goal','Dribble','Tackle','Cross','Pass','Assist','Save','Keeper','Striker','Midfielder','Defender','Sweeper','4-4-2','4-3-3'],
+          15: ['Panenka','Rabona','Elastico','Stepover','False Nine','False 9','Tiki Taka','Gegenpress','VAR','Extra Time','Stoppage Time','Scorpion Kick','Trivela'],
+          30: ['Olimpico','Olympico','Cruyff Turn','Maradona Turn','Roulette','Rainbow Flick','Sombrero','Chip','Lob','Through Ball','Overlapping Run','Inverted Winger','Wingback','Pivot','Double Pivot','Box to Box','Poacher','Target Man','Trequartista','Regista','Enganche','4-2-3-1','3-5-2','5-3-2','Low Block','High Line','Offside Trap','Catenaccio','Total Football'],
+          60: ['La Croqueta','Seal Dribble','Berba Spin','McGeady Spin','Half Space','Rest Defense','Mezzala','Carrilero','Raumdeuter','Libero','Inverted Fullback','Sweeper Keeper','Parking the Bus','Route One','Zona Mista','Jogo Bonito','Cuauhtemina'],
+          85: ['Raumdeuter','Mezzala','Carrilero','Enganche','Zona Mista','Rest Defense','McGeady Spin','Berba Spin','La Croqueta','Seal Dribble','Cuauhtemina','Olimpico'],
+          100: ['Cuauhtemina','Carrilero','Zona Mista','Raumdeuter','Rest Defense','Mezzala']
+        })
+      },
+
+      /* ===================== 🏒 HOCKEY, F1, GOLF, TENNIS & COMBAT (7) ===================== */
+      {
+        id: 'stanley_cup', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a franchise that has won the Stanley Cup',
+        hint: 'Defunct early-1900s champions like the Ottawa Senators (original), Montreal Maroons, or Victoria Cougars hit 100 pts.',
+        answers: buildAnswers({
+          10: ['Canadiens','Montreal Canadiens','Maple Leafs','Toronto Maple Leafs','Red Wings','Detroit Red Wings','Bruins','Boston Bruins','Blackhawks','Chicago Blackhawks','Penguins','Pittsburgh Penguins','Oilers','Edmonton Oilers','Rangers','New York Rangers','Islanders','New York Islanders','Avalanche','Colorado Avalanche','Lightning','Tampa Bay Lightning','Golden Knights','Vegas Golden Knights','Panthers','Florida Panthers','Capitals','Washington Capitals','Kings','Los Angeles Kings','Blues','St Louis Blues'],
+          15: ['Devils','New Jersey Devils','Stars','Dallas Stars','Hurricanes','Carolina Hurricanes','Ducks','Anaheim Ducks','Flyers','Philadelphia Flyers','Flames','Calgary Flames'],
+          30: ['Montreal Maroons','Maroons','Victoria Cougars','Seattle Metropolitans','Ottawa Senators Original','Toronto Arenas','Toronto St Pats','Vancouver Millionaires','Quebec Bulldogs','Montreal Wanderers','Kenora Thistles'],
+          60: ['Montreal Maroons','Seattle Metropolitans','Victoria Cougars','Vancouver Millionaires','Quebec Bulldogs','Montreal Wanderers','Kenora Thistles'],
+          85: ['Kenora Thistles','Quebec Bulldogs','Vancouver Millionaires','Victoria Cougars','Seattle Metropolitans','Montreal Maroons'],
+          100: ['Kenora Thistles','Quebec Bulldogs','Vancouver Millionaires','Victoria Cougars']
+        })
+      },
+      {
+        id: 'nhl_hart', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a Hart Trophy (NHL MVP) winner',
+        hint: 'Think pre-1970 goalies and defenders or surprise 1980s/90s winners like Jose Theodore or Al Rollins.',
+        answers: buildAnswers({
+          10: ['Wayne Gretzky','Gretzky','Connor McDavid','McDavid','Sidney Crosby','Crosby','Alex Ovechkin','Ovechkin','Mario Lemieux','Lemieux','Nathan MacKinnon','MacKinnon','Leon Draisaitl','Draisaitl','Auston Matthews','Nikita Kucherov','Connor Hellebuyck','Bobby Orr','Gordie Howe','Mark Messier','Jaromir Jagr'],
+          15: ['Carey Price','Patrick Kane','Taylor Hall','Evgeni Malkin','Henrik Sedin','Joe Thornton','Martin St Louis','Peter Forsberg','Joe Sakic','Dominik Hasek','Eric Lindros','Sergei Fedorov','Brett Hull'],
+          30: ['Jose Theodore','Chris Pronger','Corey Perry','Jamie Benn' /* Art Ross */,'Guy Lafleur','Phil Esposito','Bobby Clarke','Stan Mikita','Bobby Hull','Jean Beliveau','Bernie Geoffrion','Jacques Plante','Maurice Richard','Rocket Richard','Ted Kennedy','Ted Lindsay','Al Rollins','Gordie Howe','Milt Schmidt','Sid Abel','Chuck Rayner','Buddy OConnor'].filter(x => x !== 'Jamie Benn'),
+          60: ['Al Rollins','Chuck Rayner','Buddy OConnor','Jose Theodore','Milt Schmidt','Sid Abel','Bill Cowley','Babe Siebert','Herb Gardiner','Roy Worters','Nels Stewart','Aurele Joliat','Howie Morenz','Frank Nighbor','Eddie Shore','Babe Pratt','Elmer Lach'],
+          85: ['Al Rollins','Chuck Rayner','Buddy OConnor','Bill Cowley','Babe Siebert','Herb Gardiner','Roy Worters','Nels Stewart','Frank Nighbor','Babe Pratt'],
+          100: ['Al Rollins','Herb Gardiner','Roy Worters','Chuck Rayner','Buddy OConnor','Babe Siebert']
+        })
+      },
+      {
+        id: 'golf_major', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a golf major champion (men\'s or women\'s)',
+        hint: 'Surprise one-major winners like Ben Curtis, Shaun Micheel, Rich Beem, or Todd Hamilton score 100 pts.',
+        answers: buildAnswers({
+          10: ['Tiger Woods','Tiger','Jack Nicklaus','Rory McIlroy','Scottie Scheffler','Phil Mickelson','Bryson DeChambeau','Brooks Koepka','Jon Rahm','Jordan Spieth','Dustin Johnson','Arnold Palmer','Ben Hogan','Gary Player','Sam Snead','Annika Sorenstam','Nelly Korda'],
+          15: ['Xander Schauffele','Collin Morikawa','Justin Thomas','Hideki Matsuyama','Shane Lowry','Cameron Smith','Matt Fitzpatrick','Wyndham Clark','Brian Harman','Viktor Hovland' /* no */,'Tommy Fleetwood' /* no */,'Sergio Garcia','Bubba Watson','Adam Scott','Patrick Reed','Danny Willett','Jason Day','Henrik Stenson','Francesco Molinari','Zach Johnson','Padraig Harrington'].filter(x => !['Viktor Hovland','Tommy Fleetwood'].includes(x)),
+          30: ['Ben Curtis','Shaun Micheel','Rich Beem','Todd Hamilton','Michael Campbell','Y.E. Yang','YE Yang','Lucas Glover','Stewart Cink','Louis Oosthuizen','Charl Schwartzel','Darren Clarke','Keegan Bradley','Webb Simpson','Jimmy Walker','Lydia Ko','Inbee Park','Ariya Jutanugarn','Jin Young Ko','Babe Zaharias','Mickey Wright','Kathy Whitworth','Patty Berg','Seve Ballesteros','Nick Faldo','Greg Norman','Tom Watson','Lee Trevino','Bobby Jones','Gene Sarazen','Walter Hagen','Byron Nelson','Johnny Miller','John Daly','Fred Couples','Vijay Singh','Ernie Els','Retief Goosen','Angel Cabrera','Trevor Immelman','Geoff Ogilvy','Mike Weir'],
+          60: ['Ben Curtis','Shaun Micheel','Rich Beem','Todd Hamilton','Michael Campbell','Y.E. Yang','Lucas Glover','Trevor Immelman','Larry Mize','Ian Baker-Finch','Steve Jones','Steve Elkington','Mark Brooks','Jeff Sluman','Bob Tway','Scott Simpson','Andy North','Lou Graham','Jerry Pate','David Graham','Hubert Green','John Mahaffey','Bill Rogers','Wayne Grady','Paul Lawrie'],
+          85: ['Shaun Micheel','Rich Beem','Todd Hamilton','Ben Curtis','Ian Baker-Finch','Jeff Sluman','Mark Brooks','Bob Tway','John Mahaffey','Wayne Grady','Paul Lawrie','Steve Jones','Lou Graham'],
+          100: ['Shaun Micheel','Rich Beem','Todd Hamilton','Wayne Grady','Ian Baker-Finch','Mark Brooks','Jeff Sluman']
+        })
+      },
+      {
+        id: 'f1_champ', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a Formula 1 World Drivers\' Champion',
+        hint: 'Go back to the 1950s–1970s: Mike Hawthorn, Phil Hill, Denny Hulme, Jody Scheckter, or Alan Jones!',
+        answers: buildAnswers({
+          10: ['Lewis Hamilton','Hamilton','Max Verstappen','Verstappen','Michael Schumacher','Schumacher','Ayrton Senna','Senna','Sebastian Vettel','Vettel','Fernando Alonso','Alonso','Niki Lauda','Alain Prost','Lando Norris' /* check */].filter(x => x !== 'Lando Norris'),
+          15: ['Kimi Raikkonen','Jenson Button','Nico Rosberg','Mika Hakkinen','Damon Hill','Jacques Villeneuve','Nigel Mansell','Nelson Piquet','James Hunt','Jackie Stewart','Juan Manuel Fangio','Fangio'],
+          30: ['Mario Andretti','Emerson Fittipaldi','Graham Hill','Jim Clark','John Surtees','Jack Brabham','Jochen Rindt','Denny Hulme','Jody Scheckter','Alan Jones','Keke Rosberg','Alberto Ascari','Nino Farina','Mike Hawthorn','Phil Hill'],
+          60: ['Denny Hulme','Jody Scheckter','Alan Jones','Phil Hill','Mike Hawthorn','John Surtees','Nino Farina','Jochen Rindt','Keke Rosberg'],
+          85: ['Denny Hulme','Phil Hill','Mike Hawthorn','Jody Scheckter','Nino Farina','Alan Jones','Jochen Rindt'],
+          100: ['Denny Hulme','Phil Hill','Mike Hawthorn','Jody Scheckter','Nino Farina']
+        })
+      },
+      {
+        id: 'tennis_slam_deep', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a Grand Slam tennis singles champion',
+        hint: 'One-slam wonders like Gaston Gaudio, Thomas Johansson, Albert Costa, or Brian Teacher hit 100 pts.',
+        answers: buildAnswers({
+          10: ['Novak Djokovic','Djokovic','Rafael Nadal','Nadal','Roger Federer','Federer','Serena Williams','Serena','Venus Williams','Carlos Alcaraz','Alcaraz','Jannik Sinner','Sinner','Andy Murray','Coco Gauff','Iga Swiatek','Naomi Osaka','Maria Sharapova','Andre Agassi','Pete Sampras','John McEnroe','Steffi Graf','Billie Jean King','Martina Navratilova','Chris Evert'],
+          15: ['Emma Raducanu','Stan Wawrinka','Dominic Thiem','Daniil Medvedev','Aryna Sabalenka','Bjorn Borg','Boris Becker','Jimmy Connors','Rod Laver','Arthur Ashe','Margaret Court','Martina Hingis','Justine Henin','Monica Seles'],
+          30: ['Juan Martin del Potro','Marin Cilic','Andy Roddick','Lleyton Hewitt','Marat Safin','Gustavo Kuerten','Juan Carlos Ferrero','Carlos Moya','Yevgeny Kafelnikov','Patrick Rafter','Goran Ivanisevic','Stefan Edberg','Mats Wilander','Ivan Lendl','Jim Courier','Michael Chang','Ash Barty','Simona Halep','Angelique Kerber','Garbine Muguruza','Victoria Azarenka','Petra Kvitova','Caroline Wozniacki','Li Na','Sloane Stephens','Sofia Kenin','Elena Rybakina','Marketa Vondrousova','Barbora Krejcikova'],
+          60: ['Thomas Muster','Petr Korda','Richard Krajicek','Albert Costa','Gaston Gaudio','Thomas Johansson','Francesca Schiavone','Flavia Pennetta','Marion Bartoli','Samantha Stosur','Jelena Ostapenko','Bianca Andreescu','Iva Majoli','Mary Pierce','Conchita Martinez','Arantxa Sanchez Vicario','Gabriela Sabatini','Jana Novotna','Lindsay Davenport','Amelie Mauresmo','Kim Clijsters','Jennifer Capriati','Svetlana Kuznetsova','Ana Ivanovic'],
+          85: ['Gaston Gaudio','Thomas Johansson','Albert Costa','Richard Krajicek','Petr Korda','Iva Majoli','Flavia Pennetta','Francesca Schiavone','Sergi Bruguera','Andres Gomez','Pat Cash','Yannick Noah','Johan Kriek','Brian Teacher','Roscoe Tanner'],
+          100: ['Gaston Gaudio','Thomas Johansson','Albert Costa','Brian Teacher','Iva Majoli','Flavia Pennetta','Johan Kriek']
+        })
+      },
+      {
+        id: 'heavyweight_boxing', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a world heavyweight boxing champion',
+        hint: 'Pre-1950 champs or short-reign upset winners like Buster Douglas, Leon Spinks, or James J. Braddock!',
+        answers: buildAnswers({
+          10: ['Muhammad Ali','Ali','Mike Tyson','Tyson','George Foreman','Joe Frazier','Evander Holyfield','Lennox Lewis','Tyson Fury','Oleksandr Usyk','Usyk','Anthony Joshua','Deontay Wilder','Rocky Marciano','Jack Dempsey','Joe Louis','Sonny Liston','Floyd Patterson'],
+          15: ['Buster Douglas','Wladimir Klitschko','Vitali Klitschko','Larry Holmes','Riddick Bowe','Jack Johnson','Jake Paul' /* no */,'Andy Ruiz','Andy Ruiz Jr'].filter(x => x !== 'Jake Paul'),
+          30: ['Leon Spinks','Michael Spinks','Ken Norton','Gene Tunney','James J Braddock','Max Baer','Max Schmeling','Primo Carnera','Ingemar Johansson','Ezzard Charles','Jersey Joe Walcott','Jimmy Ellis','Ernie Terrell','Trevor Berbick','Michael Moorer','Shannon Briggs','Hasim Rahman','Oleg Maskaev','Nikolai Valuev','Chris Byrd','John Ruiz','Samuel Peter','Charles Martin','Joseph Parker'],
+          60: ['Marvin Hart','Tommy Burns','Jess Willard','Jack Sharkey','Max Schmeling','Primo Carnera','Ingemar Johansson','Trevor Berbick','Pinklon Thomas','Tim Witherspoon','Tony Tubbs','Tony Tucker','Bonecrusher Smith','James Smith','Greg Page','Michael Dokes','John Tate','Mike Weaver','Gerrie Coetzee','Bruce Seldon','Frank Bruno','Herbie Hide','Lamont Brewster','Siarhei Liakhovich','Ruslan Chagaev','Sultan Ibragimov'],
+          85: ['Marvin Hart','Tommy Burns','Jess Willard','Jack Sharkey','Siarhei Liakhovich','Ruslan Chagaev','Sultan Ibragimov','Lamont Brewster','Greg Page','Michael Dokes','Tony Tubbs','Bonecrusher Smith'],
+          100: ['Marvin Hart','Tommy Burns','Siarhei Liakhovich','Sultan Ibragimov','Gregory Page','Greg Page','Michael Dokes']
+        })
+      },
+      {
+        id: 'ufc_champ', pack: 'arena', category: '🏒 NHL/F1/Golf',
+        prompt: 'Name a UFC champion (past or present)',
+        hint: 'Early-era pioneers or short-reign champs like Evan Tanner, Dave Menne, Ricco Rodriguez, or Nicco Montano.',
+        answers: buildAnswers({
+          10: ['Conor McGregor','McGregor','Jon Jones','Khabib Nurmagomedov','Khabib','Islam Makhachev','Anderson Silva','Georges St-Pierre','GSP','Israel Adesanya','Alex Pereira','Amanda Nunes','Ronda Rousey','Daniel Cormier','DC','Sean OMalley','Ilia Topuria','Max Holloway','Alexander Volkanovski','Dustin Poirier' /* interim */,'Charles Oliveira','Dricus du Plessis','Belal Muhammad','Merab Dvalishvili'],
+          15: ['Nate Diaz' /* never */,'Chuck Liddell','Tito Ortiz','Randy Couture','BJ Penn','Matt Hughes','Brock Lesnar','Stipe Miocic','Francis Ngannou','Kamaru Usman','Leon Edwards','Valentina Shevchenko','Zhang Weili','Rose Namajunas','Joanna Jedrzejczyk','Henry Cejudo','Demetrious Johnson','Mighty Mouse','Jose Aldo','Dominick Cruz'].filter(x => x !== 'Nate Diaz'),
+          30: ['Robert Whittaker','Michael Bisping','Luke Rockhold','Chris Weidman','Tyron Woodley','Robbie Lawler','Rafael dos Anjos','Anthony Pettis','Benson Henderson','Frankie Edgar','TJ Dillashaw','Cody Garbrandt','Petr Yan','Aljamain Sterling','Deiveson Figueiredo','Brandon Moreno','Alexandre Pantoja','Glover Teixeira','Jiri Prochazka','Jamahal Hill','Jan Blachowicz','Lyoto Machida','Shogun Rua','Mauricio Rua','Rampage Jackson','Forrest Griffin','Rashad Evans','Vitor Belfort','Cain Velasquez','Junior dos Santos','Fabricio Werdum','Alistair Overeem' /* no */,'Matt Serra','Holly Holm','Miesha Tate','Julianna Pena','Raquel Pennington','Carla Esparza'].filter(x => x !== 'Alistair Overeem'),
+          60: ['Ricco Rodriguez','Tim Sylvia','Andrei Arlovski','Frank Mir','Josh Barnett','Kevin Randleman','Mark Coleman','Maurice Smith','Bas Rutten','Pat Miletich','Carlos Newton','Dave Menne','Murilo Bustamante','Evan Tanner','Rich Franklin','Sean Sherk','Jens Pulver','Nicco Montano','Germaine de Randamie','Jessica Andrade','Sean Strickland'],
+          85: ['Dave Menne','Murilo Bustamante','Evan Tanner','Ricco Rodriguez','Nicco Montano','Germaine de Randamie','Carlos Newton','Maurice Smith','Jens Pulver','Josh Barnett'],
+          100: ['Dave Menne','Murilo Bustamante','Nicco Montano','Ricco Rodriguez','Evan Tanner','Maurice Smith']
+        })
+      },
+
+      /* ===================== 🏅 OLYMPICS & SPORTS CULTURE (5) ===================== */
+      {
+        id: 'olympic_city', pack: 'olympics', category: '🏅 Olympics/Misc',
+        prompt: 'Name a city that has hosted the Summer or Winter Olympics',
+        hint: 'Tiny Winter Olympic towns like Albertville, Lillehammer, Cortina, Squaw Valley, or Garmisch score 85–100 pts.',
+        answers: buildAnswers({
+          10: ['Paris','London','Tokyo','Los Angeles','LA','Beijing','Rio','Rio de Janeiro','Athens','Sydney','Atlanta','Barcelona','Rome','Berlin','Moscow','Montreal','Munich','Seoul','Salt Lake City','Vancouver','Sochi','Milan','Milano','PyeongChang','Nagano'],
+          15: ['Lake Placid','Chamonix','St Moritz','Saint Moritz','Mexico City','Amsterdam','Antwerp','Stockholm','Melbourne','Helsinki','Turin','Torino','Calgary','Lillehammer'],
+          30: ['Albertville','Sarajevo','Innsbruck','Sapporo','Grenoble','Oslo','Squaw Valley','Palisades Tahoe','Cortina dAmpezzo','Cortina','Garmisch-Partenkirchen','Garmisch','St Louis','Saint Louis'],
+          60: ['Albertville','Grenoble','Squaw Valley','Garmisch-Partenkirchen','Cortina dAmpezzo','Chamonix','Antwerp','St Louis','Sarajevo'],
+          85: ['Garmisch-Partenkirchen','Squaw Valley','Albertville','Grenoble','Cortina dAmpezzo'],
+          100: ['Garmisch-Partenkirchen','Squaw Valley','Grenoble','Albertville']
+        })
+      },
+      {
+        id: 'sports_movie', pack: 'olympics', category: '🏅 Olympics/Misc',
+        prompt: 'Name a famous sports movie',
+        hint: 'Skip Rocky and Remember the Titans—think classic cult hits like Breaking Away, Slap Shot, or Field of Dreams.',
+        answers: buildAnswers({
+          10: ['Rocky','Creed','Remember the Titans','Space Jam','Rudy','Miracle','The Blind Side','Blind Side','Moneyball','Happy Gilmore','The Sandlot','Sandlot','Field of Dreams','Hoosiers','Coach Carter','Karate Kid','Cool Runnings','Mighty Ducks','Dodgeball','Caddyshack','Air Bud','Cars','Talladega Nights','Ford v Ferrari','Challengers','F1'],
+          15: ['Friday Night Lights','Any Given Sunday','Jerry Maguire','Raging Bull','Million Dollar Baby','Fighter','The Wrestler','King Richard','Air','Invictus','Rush','Senna','Chariots of Fire','Major League','Bull Durham','A League of Their Own','Bad News Bears','Rookie of the Year','Angels in the Outfield','Little Giants','Waterboy','Longest Yard','White Men Cant Jump','He Got Game','Love and Basketball','Glory Road','Semi-Pro','Hoop Dreams','Bend It Like Beckham','Shaolin Soccer','Goal','Kicking and Screaming'],
+          30: ['Slap Shot','Goon','Youngblood','Breaking Away','Warrior','Cinderella Man','Southpaw','Ali','When We Were Kings','The Natural','Eight Men Out','42','61*','Fever Pitch','Tin Cup','Legend of Bagger Vance','Days of Thunder','Seabiscuit','Secretariat','Hustle','Uncut Gems' /* loosely */,'We Are Marshall','Draft Day','Radio','Brian Song','Brians Song','The Express','Invincible','Varsity Blues','The Program','Necessary Roughness','Replacements','Blue Chips','Like Mike','Space Jam A New Legacy','Baseketball','Blades of Glory','I Tonya','Eddie the Eagle','Green Street Hooligans','Escape to Victory','Pelé','Pele','Borg vs McEnroe','Wimbledon','Rocky Balboa'],
+          60: ['Breaking Away','Slap Shot','Brian Song','Eight Men Out','When We Were Kings','Hoop Dreams','North Dallas Forty','The Hustler','Color of Money','Kingpin','Vision Quest','Foxcatcher','Free Solo','Murderball','Dogtown and Z-Boys','Chasing Mavericks','Point Break','The Big Lebowski' /* bowling */,'Rudy','Pride of the Yankees','Bang the Drum Slowly','Sugar','Pelada','The Damned United','United','Senna','Le Mans','Grand Prix','Steve Prefontaine','Prefontaine','Without Limits','McFarland USA','Race','Miracle on Ice'],
+          85: ['Bang the Drum Slowly','North Dallas Forty','The Damned United','Vision Quest','Murderball','Pride of the Yankees','Without Limits','Sugar','Le Mans','Grand Prix','The Hustler','Breaking Away'],
+          100: ['Bang the Drum Slowly','North Dallas Forty','The Damned United','Vision Quest','Without Limits','Murderball']
+        })
+      },
+      {
+        id: 'dual_sport', pack: 'olympics', category: '🏅 Olympics/Misc',
+        prompt: 'Name a dual-sport professional athlete',
+        hint: 'Go past Bo Jackson and Deion Sanders—think Gene Conley, Charlie Ward, Danny Ainge, or Dave Winfield!',
+        answers: buildAnswers({
+          10: ['Bo Jackson','Deion Sanders','Michael Jordan','Jordan','Tim Tebow','Kyler Murray','Russell Wilson','A.J. Brown','AJ Brown','Jameis Winston','Jackie Robinson','Jim Thorpe','Pat McAfee' /* soccer/NFL/WWE */].filter(x => x !== 'Pat McAfee'),
+          15: ['Danny Ainge','Charlie Ward','John Elway','Dan Marino','Patrick Mahomes','Jeff Samardzija','Brian Jordan','Drew Henson','Brandon Weeden','Nate Robinson','Antonio Gates','Jimmy Graham','Tony Gonzalez','Julius Peppers','Allen Iverson' /* HS */].filter(x => x !== 'Allen Iverson'),
+          30: ['Dave Winfield','Gene Conley','Dave DeBusschere','Chuck Connors','Dick Groat','Ron Reed','Mark Hendrickson','Otto Graham','Jim Brown','Herschel Walker','Bob Hayes','Willie Gault','Renaldo Nehemiah','Devon Allen','DK Metcalf','Marquise Goodwin','Usain Bolt','Lolo Jones','Lauryn Williams','Eddy Alvarez','Brock Lesnar','CM Punk','Ronda Rousey','Ellyse Perry','Ash Barty'],
+          60: ['Gene Conley','Dave DeBusschere','Chuck Connors','Ron Reed','Mark Hendrickson','Dick Groat','Eddy Alvarez','Lauryn Williams','Ellyse Perry','Lolo Jones','Renaldo Nehemiah','Willie Gault','Devon Allen','Jim Brown','Otto Graham','Ricky Williams','Kenny Lofton','Pat Riley','Frank Thomas','Tom Glavine','Todd Helton','Kirk Gibson','Deion','Babe Didrikson','Zaharias','Althea Gibson','Lottie Dod'],
+          85: ['Gene Conley','Mark Hendrickson','Ron Reed','Dave DeBusschere','Chuck Connors','Eddy Alvarez','Lauryn Williams','Ellyse Perry','Lottie Dod','Babe Didrikson Zaharias','Renaldo Nehemiah','Otto Graham'],
+          100: ['Mark Hendrickson','Gene Conley','Lottie Dod','Ron Reed','Eddy Alvarez','Dave DeBusschere']
+        })
+      },
+      {
+        id: 'olympic_sport_deep', pack: 'olympics', category: '🏅 Olympics/Misc',
+        prompt: 'Name an Olympic sport (current, future, or historic)',
+        hint: 'Weird discontinued events like Roque, Jeu de Paume, Ski Ballet, or Motorboating hit 100 pts.',
+        answers: buildAnswers({
+          10: ['Swimming','Track and Field','Athletics','Basketball','Soccer','Football','Gymnastics','Volleyball','Tennis','Boxing','Wrestling','Fencing','Archery','Rowing','Cycling','Weightlifting','Diving','Figure Skating','Ice Hockey','Curling','Skiing','Snowboarding','Bobsled','Luge','Speed Skating','Table Tennis','Badminton','Golf','Surfing','Skateboarding'],
+          15: ['Breaking','Breakdancing','Artistic Swimming','Synchronized Swimming','Water Polo','Rhythmic Gymnastics','Handball','Field Hockey','Rugby','Rugby Sevens','Skeleton','Biathlon','Race Walking','Trampoline','Flag Football','Lacrosse','Squash','Cricket'],
+          30: ['Canoe','Kayak','Canoe Slalom','Sailing','Equestrian','Dressage','Show Jumping','Eventing','Judo','Taekwondo','Karate','Shooting','Modern Pentathlon','Triathlon','Sport Climbing','Beach Volleyball','BMX','Mountain Bike','Track Cycling','Nordic Combined','Cross Country Skiing','Alpine Skiing','Freestyle Skiing','Ski Jumping','Short Track','Ski Mountaineering','3x3 Basketball','Marathon Swimming','Slopestyle','Halfpipe','Big Air','Moguls','Aerials','Steeplechase','Decathlon','Heptathlon'],
+          60: ['Tug of War','Croquet','Roque','Jeu de Paume','Rackets','Basque Pelota','Polo','Ski Ballet','Skijoring','Solo Synchronized Swimming','Motorboating','Town Planning','Club Swinging','Rope Climbing','Live Pigeon Shooting','Poodle Clipping' /* unofficial */,'Plunge for Distance'].filter(x => x !== 'Poodle Clipping'),
+          85: ['Roque','Jeu de Paume','Basque Pelota','Ski Ballet','Skijoring','Motorboating','Rackets','Club Swinging','Rope Climbing','Plunge for Distance','Live Pigeon Shooting'],
+          100: ['Roque','Jeu de Paume','Basque Pelota','Ski Ballet','Skijoring','Motorboating','Plunge for Distance']
+        })
+      },
+      {
+        id: 'sports_trophy', pack: 'olympics', category: '🏅 Olympics/Misc',
+        prompt: 'Name an iconic sports trophy or championship cup',
+        hint: 'Think historic rivalry trophies like the Little Brown Jug, Paul Bunyan\'s Axe, The Ashes, or Bledisloe Cup.',
+        answers: buildAnswers({
+          10: ['Stanley Cup','Lombardi Trophy','Vince Lombardi Trophy','Larry OBrien Trophy','Larry O\'Brien','World Series Trophy','Commissioners Trophy','Heisman Trophy','Heisman','World Cup Trophy','FIFA World Cup Trophy','Champions League Trophy','Claret Jug','Green Jacket','Wimbledon Trophy','Davis Cup','Ryder Cup','America Cup','Americas Cup','Cy Young Award'],
+          15: ['The Ashes','Ashes','Grey Cup','FA Cup','Premier League Trophy','Ballon dOr','Golden Boot','Hart Trophy','Vezina Trophy','Conn Smythe','Selke Trophy','Calder Trophy','Super Bowl Ring','Borg-Warner Trophy','Borg Warner Trophy','Belmont Trophy','Preakness Trophy','Kentucky Derby Trophy'],
+          30: ['Bledisloe Cup','Webb Ellis Cup','Calcutta Cup','Six Nations Trophy','Copa America','Libertadores','Copa Libertadores','Europa League Trophy','Nations League Trophy','Calder Cup','Memorial Cup','Naismith Trophy','Wooden Award','Biletnikoff Award','Butkus Award','Outland Trophy','Maxwell Award','Walter Payton Award','Paul Bunyan Trophy','Paul Bunyans Axe','Little Brown Jug','Floyd of Rosedale','Old Oaken Bucket','Victory Bell','Golden Hat','Platinum Sombrero','Wanamaker Trophy','Vardon Trophy','Walker Cup','Solheim Cup','FedEx Cup'],
+          60: ['Little Brown Jug','Floyd of Rosedale','Old Oaken Bucket','Paul Bunyans Axe','Bledisloe Cup','Webb Ellis Cup','Calcutta Cup','Borg-Warner Trophy','Wanamaker Trophy','Vardon Trophy','Solheim Cup','Jeweled Shillelagh','Fremont Cannon','Land Grant Trophy','Commander in Chiefs Trophy','Platinum Boot','Golden Shovel','Fifa Club World Cup','Triple Crown','Kerr Trophy','Earl Morrall Trophy'],
+          85: ['Floyd of Rosedale','Jeweled Shillelagh','Fremont Cannon','Land Grant Trophy','Old Oaken Bucket','Calcutta Cup','Little Brown Jug','Paul Bunyans Axe','Wanamaker Trophy','Bledisloe Cup'],
+          100: ['Land Grant Trophy','Floyd of Rosedale','Jeweled Shillelagh','Fremont Cannon','Old Oaken Bucket','Calcutta Cup']
+        })
+      }
+    ];
+
+    /* ================================================================
+       FUZZY MATCHING
+    ================================================================ */
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function matchAnswer(promptObj, rawInput) {
+      const norm = normalize(rawInput);
+      if (norm.length < 2) return null;
+      const exact = promptObj.answers.find(a => a.norm === norm);
+      if (exact) return { ...exact, fuzzy: false };
+
+      let best = null, bestDist = Infinity;
+      for (const a of promptObj.answers) {
+        if (Math.abs(a.norm.length - norm.length) > 2) continue;
+        const maxDist = a.norm.length <= 4 ? 1 : (a.norm.length <= 9 ? 1 : 2);
+        const d = levenshtein(norm, a.norm);
+        if (d <= maxDist && d < bestDist) { bestDist = d; best = a; }
+      }
+      return best ? { ...best, fuzzy: true } : null;
+    }
+
+    function getStage(yards) {
+      if (yards < 500)  return 'Warm-Up';
+      if (yards < 1500) return 'Regular Season';
+      if (yards < 3000) return 'Playoffs';
+      if (yards < 5000) return 'Conference Finals';
+      if (yards < 7000) return 'Championship';
+      return 'Dynasty Legend';
+    }
+
+    /* ================================================================
+       STATE & PERSISTENCE
+    ================================================================ */
+    const STORE_KEY = 'stadium_deep_sports_v2';
+    const defaultPersist = {
+      tokens: 100,
+      bestYards: 0,
+      totalGames: 0,
+      ownedSkins: ['trophy'],
+      equippedSkin: 'trophy',
+      supporterUnlocked: false,
+      usedPromptIds: [],
+      muted: false,
+      monetization: {
+        bannerAds: true,
+        rewardedAds: true,
+        tipJar: true,
+        displayCPM: 3.5,
+        rewardCPM: 14,
+        dau: 2500,
+        divesPerDay: 3,
+        convPct: 0.8,
+        adClient: '',
+        tipUrl: ''
+      },
+      sessionStats: {
+        revenue: 0,
+        adImps: 0,
+        rewardedViews: 0,
+        tips: 0
+      },
+      streak: 0,
+      lastPlayedDate: null,
+      sportBests: {},
+      hofGems: [],
+      gameHistory: [],
+      activeGame: null
+    };
+
+    function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (!raw) return deepClone(defaultPersist);
+        const parsed = JSON.parse(raw);
+        return {
+          ...deepClone(defaultPersist),
+          ...parsed,
+          monetization: { ...defaultPersist.monetization, ...(parsed.monetization || {}) },
+          sessionStats: { ...defaultPersist.sessionStats, ...(parsed.sessionStats || {}) },
+          sportBests: { ...(parsed.sportBests || {}) },
+          hofGems: Array.isArray(parsed.hofGems) ? parsed.hofGems : [],
+          gameHistory: Array.isArray(parsed.gameHistory) ? parsed.gameHistory : [],
+          activeGame: parsed.activeGame || null
+        };
+      } catch {
+        return deepClone(defaultPersist);
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(persist)); } catch {}
+    }
+
+    let persist = loadState();
+    Sound.muted = persist.muted;
+
+    let game = {
+      mode: 'classic',
+      pack: 'all',
+      queue: [],
+      idx: 0,
+      currentPrompt: null,
+      yards: 0,
+      points: 0,
+      strikesLeft: 3,
+      timeLeft: 25,
+      timerId: null,
+      roundLocked: false,
+      history: [],
+      hintUsed: false,
+      rewardTimerId: null
+    };
+
+    const $ = id => document.getElementById(id);
+    const screens = { home: $('homeScreen'), game: $('gameScreen'), summary: $('summaryScreen') };
+
+    function showScreen(name) {
+      Object.values(screens).forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
+      screens[name].classList.remove('hidden');
+      screens[name].classList.add('flex');
+      if (name === 'home') {
+        targetScore = 0;
+        updateYardageUI(0);
+        updateLobbyAdVisibility();
+        $('homeBestDepth').textContent = `${persist.bestYards.toLocaleString()} yds`;
+        $('homeTotalDives').textContent = persist.totalGames;
+        $('homeStreak').textContent = `${persist.streak || 0}🔥`;
+        updateResumeBanner();
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function getEquippedEmoji() {
+      return (SKINS.find(s => s.id === persist.equippedSkin) || SKINS[0]).emoji;
+    }
+
+    function syncBuddyIcons() {
+      const e = getEquippedEmoji();
+      ['headerBuddyIcon', 'heroBuddy', 'gameBuddy', 'summaryBuddy'].forEach(id => {
+        const el = $(id);
+        if (el) el.textContent = e;
+      });
+      $('tokenCount').textContent = persist.tokens.toLocaleString();
+      $('lockerTokens').textContent = persist.tokens.toLocaleString();
+      $('navEarnings').textContent = `$${persist.sessionStats.revenue.toFixed(2)}`;
+      $('muteBtn').textContent = Sound.muted ? '🔇' : '🔊';
+    }
+
+    function updateYardageUI(yards) {
+      const pct = Math.min(100, (yards / 7000) * 100);
+      $('meterProgressBar').style.height = `${pct}%`;
+      $('meterYardsText').textContent = `${yards.toLocaleString()} yds`;
+      const st = getStage(yards);
+      $('stageBadgeSide').textContent = st;
+      $('hudZoneLabel').textContent = st;
+      $('hudDepth').textContent = yards.toLocaleString();
+    }
+
+    /* ================================================================
+       MONETIZATION STUDIO
+    ================================================================ */
+    function recordAdImpression(count = 1) {
+      if (!persist.monetization.bannerAds) return;
+      persist.sessionStats.adImps += count;
+      persist.sessionStats.revenue += (count * persist.monetization.displayCPM) / 1000;
+      saveState(); syncRevenueUI();
+    }
+    function recordRewardedView() {
+      persist.sessionStats.rewardedViews += 1;
+      persist.sessionStats.revenue += persist.monetization.rewardCPM / 1000;
+      saveState(); syncRevenueUI();
+    }
+    function recordTip(amount, label = 'Support') {
+      persist.sessionStats.tips += amount;
+      persist.sessionStats.revenue += amount;
+      saveState(); syncRevenueUI();
+      showToast(`Simulated +$${amount.toFixed(2)} ${label} recorded!`);
+    }
+    function updateLobbyAdVisibility() {
+      $('lobbyAdSlot').classList.toggle('hidden', !persist.monetization.bannerAds);
+      $('summarySupportCard').classList.toggle('hidden', !persist.monetization.tipJar);
+    }
+    function syncRevenueUI() {
+      $('navEarnings').textContent = `$${persist.sessionStats.revenue.toFixed(2)}`;
+      $('statSessionRev').textContent = `$${persist.sessionStats.revenue.toFixed(2)}`;
+      $('statAdImps').textContent = persist.sessionStats.adImps.toLocaleString();
+      $('statRewarded').textContent = persist.sessionStats.rewardedViews.toLocaleString();
+      $('statTips').textContent = `$${persist.sessionStats.tips.toFixed(2)}`;
+      updateProjector();
+    }
+    function updateProjector() {
+      const m = persist.monetization;
+      const monthlyGames = m.dau * m.divesPerDay * 30;
+      const displayRev = (monthlyGames * 1.4 / 1000) * m.displayCPM;
+      const rewardedRev = (monthlyGames * 0.22 / 1000) * m.rewardCPM;
+      const monthlyUnique = m.dau * 4.5;
+      const tipRev = monthlyUnique * (m.convPct / 100) * 3.99;
+      const total = displayRev + rewardedRev + tipRev;
+
+      $('valDAU').textContent = Number(m.dau).toLocaleString();
+      $('valDivesPer').textContent = m.divesPerDay;
+      $('valDisplayCPM').textContent = `$${Number(m.displayCPM).toFixed(2)}`;
+      $('valRewardCPM').textContent = `$${Number(m.rewardCPM).toFixed(2)}`;
+      $('valConv').textContent = `${Number(m.convPct).toFixed(1)}%`;
+      $('projMonthly').textContent = `$${Math.round(total).toLocaleString()} / mo`;
+      $('projBreakdown').innerHTML = `
+        <span>Ads: $${Math.round(displayRev).toLocaleString()}</span>
+        <span>Rewarded: $${Math.round(rewardedRev).toLocaleString()}</span>
+        <span>Tips/Skins: $${Math.round(tipRev).toLocaleString()}</span>
+      `;
+    }
+
+    function runRewardedAdSim(title, onComplete) {
+      if (!persist.monetization.rewardedAds) { onComplete(); return; }
+      clearInterval(game.rewardTimerId);
+      const modal = $('rewardModal'), bar = $('rewardProgressBar'), status = $('rewardStatusText');
+      $('rewardModalTitle').textContent = title;
+      bar.style.width = '0%';
+      modal.classList.remove('hidden');
+
+      let elapsed = 0;
+      const totalMs = 2400, stepMs = 80;
+      game.rewardTimerId = setInterval(() => {
+        elapsed += stepMs;
+        bar.style.width = `${Math.min(100, (elapsed / totalMs) * 100)}%`;
+        const left = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+        status.textContent = left > 0 ? `Unlocking clue in ${left}s...` : 'Clue unlocked!';
+        if (elapsed >= totalMs) {
+          clearInterval(game.rewardTimerId);
+          modal.classList.add('hidden');
+          recordRewardedView();
+          onComplete();
+        }
+      }, stepMs);
+    }
+
+    /* ================================================================
+       GAME FLOW
+    ================================================================ */
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function updateStreakOnFinish() {
+      const today = getTodayKey();
+      if (persist.lastPlayedDate === today) return;
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const yKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      if (persist.lastPlayedDate === yKey) {
+        persist.streak = (persist.streak || 0) + 1;
+      } else {
+        persist.streak = 1;
+      }
+      persist.lastPlayedDate = today;
+    }
+
+    function saveActiveGameSnapshot() {
+      if (!screens.game.classList.contains('flex')) return;
+      persist.activeGame = {
+        mode: game.mode,
+        pack: game.pack,
+        queueIds: game.queue.map(p => p.id),
+        idx: game.idx,
+        yards: game.yards,
+        points: game.points,
+        strikesLeft: game.strikesLeft,
+        history: game.history
+      };
+      saveState();
+    }
+
+    function clearActiveGameSnapshot() {
+      persist.activeGame = null;
+      saveState();
+      updateResumeBanner();
+    }
+
+    function updateResumeBanner() {
+      const banner = $('resumeBanner');
+      const ag = persist.activeGame;
+      if (ag && Array.isArray(ag.queueIds) && ag.idx < ag.queueIds.length && (ag.mode === 'classic' || ag.strikesLeft > 0)) {
+        const label = ag.mode === 'classic'
+          ? `Play ${Math.min(ag.idx + 1, ag.queueIds.length)} / ${ag.queueIds.length}`
+          : `Sudden Death • Play ${ag.history.length + 1}`;
+        $('resumeSummaryText').textContent = `${label} • ${ag.yards.toLocaleString()} yds • ${ag.pack === 'all' ? 'All Sports' : ag.pack}`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function resumeSavedGame() {
+      const ag = persist.activeGame;
+      if (!ag) return;
+      const byId = new Map(PROMPT_BANK.map(p => [p.id, p]));
+      const restoredQueue = ag.queueIds.map(id => byId.get(id)).filter(Boolean);
+      if (!restoredQueue.length) { clearActiveGameSnapshot(); return; }
+      game.mode = ag.mode;
+      game.pack = ag.pack;
+      game.queue = restoredQueue;
+      game.idx = Math.min(ag.idx, restoredQueue.length - 1);
+      game.yards = ag.yards || 0;
+      game.points = ag.points || 0;
+      game.strikesLeft = typeof ag.strikesLeft === 'number' ? ag.strikesLeft : 3;
+      game.history = Array.isArray(ag.history) ? ag.history : [];
+      targetScore = game.yards;
+
+      $('roundHistoryStrip').innerHTML = '';
+      game.history.forEach(h => {
+        const meta = TIER_META[h.pts] || TIER_META[0];
+        const dot = document.createElement('div');
+        dot.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono-num font-bold';
+        dot.style.background = meta.bg;
+        dot.style.color = meta.color;
+        dot.style.border = `1px solid ${meta.border}`;
+        dot.textContent = `${h.pts}`;
+        $('roundHistoryStrip').appendChild(dot);
+      });
+
+      if (game.mode === 'endless') {
+        $('o2Container').classList.remove('hidden');
+        $('o2Container').classList.add('flex');
+      } else {
+        $('o2Container').classList.add('hidden');
+        $('o2Container').classList.remove('flex');
+      }
+      updateStrikesUI();
+      updateYardageUI(game.yards);
+      showScreen('game');
+      loadCurrentPrompt();
+      showToast('Resumed your saved game!');
+    }
+
+    function renderProgressModal() {
+      $('progBestYards').textContent = `${persist.bestYards.toLocaleString()} yds`;
+      $('progTotalGames').textContent = persist.totalGames;
+      $('progStreak').textContent = `${persist.streak || 0} 🔥`;
+      $('progHofCount').textContent = (persist.hofGems || []).length;
+
+      const sportLabels = {
+        all: '🏟️ All Sports',
+        football: '🏈 Football',
+        basketball: '🏀 Basketball',
+        baseball: '⚾ Baseball',
+        soccer: '⚽ Soccer',
+        arena: '🏒 NHL/F1/Golf',
+        olympics: '🏅 Olympics'
+      };
+      const bestGrid = $('progSportBests');
+      bestGrid.innerHTML = '';
+      Object.entries(sportLabels).forEach(([key, label]) => {
+        const val = (persist.sportBests && persist.sportBests[key]) || 0;
+        const card = document.createElement('div');
+        card.className = 'scoreboard-soft rounded-xl px-3 py-2 flex flex-col';
+        card.innerHTML = `<span class="text-[11px] text-slate-300">${label}</span><span class="font-mono-num text-sm font-black text-emerald-300">${val.toLocaleString()} yds</span>`;
+        bestGrid.appendChild(card);
+      });
+
+      const hofBox = $('progHofList');
+      if (!persist.hofGems || persist.hofGems.length === 0) {
+        hofBox.innerHTML = '<span class="text-slate-400">Hit a 100-pt Hall of Fame answer to add it to your trophy case!</span>';
+      } else {
+        hofBox.innerHTML = persist.hofGems.map(g =>
+          `<span class="px-2 py-0.5 rounded-full bg-yellow-400/15 border border-yellow-300/35 text-yellow-200 font-semibold">🏆 ${g}</span>`
+        ).join('');
+      }
+
+      const histList = $('progHistoryList');
+      histList.innerHTML = '';
+      if (!persist.gameHistory || persist.gameHistory.length === 0) {
+        histList.innerHTML = '<div class="scoreboard-soft rounded-xl p-3 text-slate-400 text-center">No completed games yet—play a round to start your log!</div>';
+      } else {
+        persist.gameHistory.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'scoreboard-soft rounded-xl px-3 py-2 flex items-center justify-between gap-2';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate">${item.packLabel} <span class="font-normal text-slate-400">• ${item.mode === 'classic' ? 'Classic' : 'Sudden Death'}</span></div>
+              <div class="text-[10px] text-slate-400">${item.date} • Best pull: ${item.topAnswer || '—'}</div>
+            </div>
+            <div class="text-right font-mono-num shrink-0">
+              <div class="font-black text-emerald-300">${item.yards.toLocaleString()} yds</div>
+              <div class="text-[10px] text-slate-300">${item.points} pts</div>
+            </div>
+          `;
+          histList.appendChild(row);
+        });
+      }
+      $('resetConfirmRow').classList.add('hidden');
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getPromptPool() {
+      let pool = PROMPT_BANK.filter(p => game.pack === 'all' || p.pack === game.pack);
+      if (pool.length === 0) pool = PROMPT_BANK.slice();
+      const unplayed = pool.filter(p => !persist.usedPromptIds.includes(p.id));
+      if (unplayed.length >= Math.min(5, pool.length)) {
+        return [...shuffle(unplayed), ...shuffle(pool.filter(p => persist.usedPromptIds.includes(p.id)))];
+      }
+      const ids = new Set(pool.map(p => p.id));
+      persist.usedPromptIds = persist.usedPromptIds.filter(id => !ids.has(id));
+      return shuffle(pool);
+    }
+
+    function startGame() {
+      Sound.init();
+      Sound.whistle();
+      recordAdImpression(1);
+
+      const pool = getPromptPool();
+      const maxLen = Math.min(7, pool.length);
+      game.queue = game.mode === 'classic' ? pool.slice(0, maxLen) : pool;
+      game.idx = 0;
+      game.yards = 0;
+      game.points = 0;
+      game.strikesLeft = 3;
+      game.history = [];
+      targetScore = 0;
+
+      $('roundHistoryStrip').innerHTML = '';
+      if (game.mode === 'endless') {
+        $('o2Container').classList.remove('hidden');
+        $('o2Container').classList.add('flex');
+      } else {
+        $('o2Container').classList.add('hidden');
+        $('o2Container').classList.remove('flex');
+      }
+      updateStrikesUI();
+      updateYardageUI(0);
+      showScreen('game');
+      loadCurrentPrompt();
+    }
+
+    function updateStrikesUI() {
+      if (game.mode !== 'endless') return;
+      let html = '';
+      for (let i = 0; i < 3; i++) {
+        html += `<span class="${i < game.strikesLeft ? 'opacity-100' : 'opacity-25 grayscale'}">❤️</span>`;
+      }
+      $('o2Container').innerHTML = html;
+    }
+
+    function loadCurrentPrompt() {
+      clearInterval(game.timerId);
+      if (game.mode === 'classic' && game.idx >= game.queue.length) { finishGame(); return; }
+      if (game.mode === 'endless') {
+        if (game.strikesLeft <= 0) { finishGame(); return; }
+        if (game.idx >= game.queue.length) { game.queue = shuffle(getPromptPool()); game.idx = 0; }
+      }
+
+      const p = game.queue[game.idx];
+      game.currentPrompt = p;
+      game.roundLocked = false;
+      game.hintUsed = false;
+      game.timeLeft = 25;
+
+      if (!persist.usedPromptIds.includes(p.id)) {
+        persist.usedPromptIds.push(p.id);
+        saveState();
+      }
+
+      $('promptCategory').textContent = p.category;
+      $('promptText').textContent = p.prompt;
+      $('hudPromptCounter').textContent = game.mode === 'classic'
+        ? `Play ${game.idx + 1} / ${game.queue.length}`
+        : `Play ${game.history.length + 1} (Sudden Death)`;
+
+      $('hintBox').classList.add('hidden');
+      $('hintBox').textContent = '';
+      $('hintBtn').disabled = false;
+      $('hintBtnLabel').textContent = persist.monetization.rewardedAds ? 'Scout (Ad)' : 'Scout';
+
+      $('feedbackMsg').classList.add('hidden');
+      $('answerForm').classList.remove('hidden');
+      $('answerInput').value = '';
+      $('answerInput').disabled = false;
+      $('diveBtn').disabled = false;
+      $('passBtn').disabled = false;
+      $('resultPanel').classList.add('hidden');
+      $('resultPanel').classList.remove('flex');
+
+      setTimeout(() => $('answerInput').focus(), 40);
+      renderTimer();
+      $('timerRing').style.strokeDashoffset = '0';
+      $('timerRing').style.stroke = '#34d399';
+
+      game.timerId = setInterval(() => {
+        if (game.roundLocked) return;
+        game.timeLeft -= 1;
+        renderTimer();
+        if (game.timeLeft <= 5 && game.timeLeft > 0) Sound.tick();
+        if (game.timeLeft <= 0) { clearInterval(game.timerId); resolveRound(null, 'Time up!'); }
+      }, 1000);
+    }
+
+    function renderTimer() {
+      const t = Math.max(0, game.timeLeft);
+      $('timerText').textContent = t;
+      $('timerRing').style.strokeDashoffset = 119.38 * (1 - t / 25);
+      $('timerRing').style.stroke = t <= 5 ? '#fb7185' : (t <= 10 ? '#fbbf24' : '#34d399');
+    }
+
+    function submitAnswer(e) {
+      e.preventDefault();
+      if (game.roundLocked) return;
+      const val = $('answerInput').value.trim();
+      if (!val) { flashInvalid('Type an answer first!'); return; }
+      const match = matchAnswer(game.currentPrompt, val);
+      if (!match) {
+        Sound.buzzer();
+        flashInvalid(`"${val}" isn't on the official stat sheet—try another!`);
+        $('answerInput').select();
+        return;
+      }
+      clearInterval(game.timerId);
+      resolveRound(match, val);
+    }
+
+    function flashInvalid(msg) {
+      const fb = $('feedbackMsg');
+      fb.textContent = msg;
+      fb.classList.remove('hidden');
+      const card = $('promptCard');
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+    }
+
+    function resolveRound(match, rawText) {
+      game.roundLocked = true;
+      $('answerForm').classList.add('hidden');
+      $('feedbackMsg').classList.add('hidden');
+      $('passBtn').disabled = true;
+      $('hintBtn').disabled = true;
+
+      const pts = match ? match.pts : 0;
+      const gain = pts * 10;
+      game.points += pts;
+      game.yards += gain;
+      targetScore = game.yards;
+
+      let lifeNote = '';
+      if (game.mode === 'endless') {
+        if (pts === 0) { game.strikesLeft = Math.max(0, game.strikesLeft - 1); lifeNote = ' • -1 life'; }
+        else if (pts === 100 && game.strikesLeft < 3) { game.strikesLeft += 1; lifeNote = ' • +1 life earned!'; }
+        updateStrikesUI();
+      }
+
+      const meta = TIER_META[pts] || TIER_META[0];
+      Sound.score(pts);
+      if (pts >= 60) launchConfetti(meta.color, pts >= 100 ? 50 : 24);
+
+      const badge = $('resultTierBadge');
+      badge.textContent = meta.label;
+      badge.style.color = meta.color;
+      badge.style.background = meta.bg;
+      badge.style.border = `1px solid ${meta.border}`;
+
+      $('resultMatchNote').textContent = match && match.fuzzy ? `(matched from "${rawText}")` : '';
+      $('resultAnswerDisplay').textContent = match ? match.text : (rawText === 'Time up!' ? 'Shot Clock Expired' : 'Punted');
+      $('resultFlavor').textContent = meta.flavor + lifeNote;
+      $('resultPoints').textContent = pts;
+      $('resultMeters').textContent = gain.toLocaleString();
+
+      // Show up to 2 sample 100-pt gems
+      const gems = shuffle(game.currentPrompt.answers.filter(a => a.pts === 100)).slice(0, 2);
+      $('exampleGemText').textContent = gems.length ? gems.map(g => g.text).join(' • ') : '—';
+
+      const isLast = (game.mode === 'classic' && game.idx + 1 >= game.queue.length) ||
+                     (game.mode === 'endless' && game.strikesLeft <= 0);
+      $('nextPromptBtn').textContent = isLast ? 'See Box Score →' : 'Next Play →';
+
+      $('resultPanel').classList.remove('hidden');
+      $('resultPanel').classList.add('flex');
+      updateYardageUI(game.yards);
+
+      game.history.push({
+        prompt: game.currentPrompt.prompt,
+        answer: match ? match.text : '—',
+        pts,
+        yards: gain,
+        gem: gems[0] ? gems[0].text : '—'
+      });
+
+      const dot = document.createElement('div');
+      dot.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono-num font-bold';
+      dot.style.background = meta.bg;
+      dot.style.color = meta.color;
+      dot.style.border = `1px solid ${meta.border}`;
+      dot.textContent = `${pts}`;
+      $('roundHistoryStrip').appendChild(dot);
+
+      if (match && pts === 100 && !persist.hofGems.includes(match.text)) {
+        persist.hofGems.unshift(match.text);
+        if (persist.hofGems.length > 60) persist.hofGems.pop();
+      }
+      game.idx += 1;
+      saveActiveGameSnapshot();
+    }
+
+    function finishGame() {
+      clearInterval(game.timerId);
+      const coinsEarned = Math.max(10, Math.round(game.yards / 10));
+      persist.tokens += coinsEarned;
+      persist.totalGames += 1;
+      if (game.yards > persist.bestYards) persist.bestYards = game.yards;
+      updateStreakOnFinish();
+      if (!persist.sportBests) persist.sportBests = {};
+      if (game.yards > (persist.sportBests[game.pack] || 0)) {
+        persist.sportBests[game.pack] = game.yards;
+      }
+      const packNamesLog = { all: 'All Sports', football: 'Football', basketball: 'Basketball', baseball: 'Baseball', soccer: 'Soccer', arena: 'NHL/F1/Golf', olympics: 'Olympics & Misc' };
+      const bestPull = game.history.reduce((b, cur) => (!b || cur.pts > b.pts) ? cur : b, null);
+      persist.gameHistory.unshift({
+        date: getTodayKey(),
+        mode: game.mode,
+        pack: game.pack,
+        packLabel: packNamesLog[game.pack] || game.pack,
+        yards: game.yards,
+        points: game.points,
+        topAnswer: bestPull && bestPull.pts > 0 ? `${bestPull.answer} (${bestPull.pts})` : '—'
+      });
+      if (persist.gameHistory.length > 25) persist.gameHistory.pop();
+      persist.activeGame = null;
+      saveState();
+      recordAdImpression(1);
+      syncBuddyIcons();
+
+      const packNames = { all: 'All Sports', football: 'Football', basketball: 'Basketball', baseball: 'Baseball', soccer: 'Soccer', arena: 'NHL/F1/Golf', olympics: 'Olympics & Misc' };
+      $('summaryModeLabel').textContent = `${packNames[game.pack] || game.pack} • ${game.mode === 'classic' ? 'Classic Series' : 'Sudden Death'}`;
+      $('summaryDepth').textContent = game.yards.toLocaleString();
+      $('summaryZone').textContent = getStage(game.yards);
+      $('summaryPoints').textContent = game.points.toLocaleString();
+      $('summaryTokens').textContent = `+${coinsEarned.toLocaleString()} 🪙`;
+      $('summaryBest').textContent = `${persist.bestYards.toLocaleString()} yds`;
+
+      const list = $('summaryBreakdown');
+      list.innerHTML = '';
+      game.history.forEach((h, i) => {
+        const meta = TIER_META[h.pts] || TIER_META[0];
+        const row = document.createElement('div');
+        row.className = 'rounded-xl bg-slate-950/65 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-[11px] text-slate-400 truncate">${i + 1}. ${h.prompt}</div>
+            <div class="text-sm font-bold text-white truncate">${h.answer} <span class="text-[11px] font-normal text-yellow-200/75 ml-1">• Gem: ${h.gem}</span></div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-mono-num text-sm font-black" style="color:${meta.color}">+${h.pts}</div>
+            <div class="text-[10px] font-semibold uppercase" style="color:${meta.color}">${meta.label}</div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      updateLobbyAdVisibility();
+      showScreen('summary');
+      if (game.yards >= 2500) launchConfetti('#fde047', 48);
+    }
+
+    /* ================================================================
+       LOCKER & COPY
+    ================================================================ */
+    function renderSkinsGrid() {
+      const grid = $('skinsGrid');
+      grid.innerHTML = '';
+      SKINS.forEach(skin => {
+        const owned = persist.ownedSkins.includes(skin.id) || (skin.supporter && persist.supporterUnlocked);
+        const equipped = persist.equippedSkin === skin.id;
+        const btn = document.createElement('button');
+        btn.className = `p-3 rounded-2xl text-left transition cursor-pointer flex items-center gap-3 border ${
+          equipped ? 'bg-emerald-500/20 border-emerald-400' : 'scoreboard-soft border-slate-700/60 hover:border-emerald-400/50'
+        }`;
+        btn.innerHTML = `
+          <span class="text-3xl">${skin.emoji}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-white truncate">${skin.name}</div>
+            <div class="text-[10px] text-slate-400 truncate">${
+              equipped ? 'Equipped' : owned ? 'Owned — tap to equip' : skin.supporter ? 'All-Pro Pack' : `🪙 ${skin.cost}`
+            }</div>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          if (owned) {
+            persist.equippedSkin = skin.id; saveState(); syncBuddyIcons(); renderSkinsGrid();
+            showToast(`Equipped ${skin.name}!`);
+          } else if (skin.supporter) {
+            showToast('Tap the All-Pro Pack button below to preview unlocking.');
+          } else if (persist.tokens >= skin.cost) {
+            persist.tokens -= skin.cost; persist.ownedSkins.push(skin.id); persist.equippedSkin = skin.id;
+            saveState(); syncBuddyIcons(); renderSkinsGrid(); launchConfetti('#fbbf24', 24);
+            showToast(`Unlocked ${skin.name}!`);
+          } else {
+            showToast(`Need ${skin.cost - persist.tokens} more Arena Coins!`);
+          }
+        });
+        grid.appendChild(btn);
+      });
+      $('supporterUnlockBtn').textContent = persist.supporterUnlocked ? '✅ All-Pro Pack Unlocked' : '✨ Simulate All-Pro Pack ($2.99)';
+      $('supporterUnlockBtn').disabled = persist.supporterUnlocked;
+      $('lockerTokens').textContent = persist.tokens.toLocaleString();
+    }
+
+    function copyText(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+      } else { fallbackCopy(text, msg); }
+    }
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(msg); } catch { showToast('Copy blocked.'); }
+      document.body.removeChild(ta);
+    }
+
+    /* ================================================================
+       EVENT BINDINGS
+    ================================================================ */
+    function bindEvents() {
+      document.querySelectorAll('.mode-card').forEach(card => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.mode-card').forEach(c => {
+            c.classList.remove('selected', 'border-2', 'border-emerald-400/80');
+            c.classList.add('border', 'border-slate-600/40');
+          });
+          card.classList.add('selected', 'border-2', 'border-emerald-400/80');
+          card.classList.remove('border-slate-600/40');
+          game.mode = card.dataset.mode;
+        });
+      });
+
+      document.querySelectorAll('.pack-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.pack-pill').forEach(p => {
+            const extra = p.dataset.pack === 'all' ? ' col-span-2 sm:col-span-1' : '';
+            p.className = 'pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold scoreboard-soft text-slate-200 hover:border-emerald-400/45 hover:text-white cursor-pointer transition' + extra;
+          });
+          const extra = pill.dataset.pack === 'all' ? ' col-span-2 sm:col-span-1' : '';
+          pill.className = 'pack-pill flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 shadow-lg cursor-pointer transition' + extra;
+          game.pack = pill.dataset.pack;
+          const cnt = game.pack === 'all' ? 7 : Math.min(7, PROMPT_BANK.filter(x => x.pack === game.pack).length);
+          $('classicBadge').textContent = `${cnt} Prompts`;
+        });
+      });
+
+      $('startBtn').addEventListener('click', startGame);
+      $('playAgainBtn').addEventListener('click', startGame);
+      $('backHomeBtn').addEventListener('click', () => { clearInterval(game.timerId); showScreen('home'); });
+      $('homeBtn').addEventListener('click', () => { clearInterval(game.timerId); showScreen('home'); });
+
+      $('answerForm').addEventListener('submit', submitAnswer);
+      $('passBtn').addEventListener('click', () => {
+        if (game.roundLocked) return;
+        clearInterval(game.timerId); resolveRound(null, 'Punted');
+      });
+      $('nextPromptBtn').addEventListener('click', loadCurrentPrompt);
+
+      $('hintBtn').addEventListener('click', () => {
+        if (game.hintUsed || game.roundLocked) return;
+        const wasRunning = !game.roundLocked;
+        clearInterval(game.timerId);
+        runRewardedAdSim('Sponsor Timeout: Unlock Scouting Report', () => {
+          game.hintUsed = true;
+          $('hintBox').textContent = `💡 Scouting Report: ${game.currentPrompt.hint}`;
+          $('hintBox').classList.remove('hidden');
+          $('hintBtn').disabled = true;
+          if (wasRunning && !game.roundLocked) {
+            game.timerId = setInterval(() => {
+              if (game.roundLocked) return;
+              game.timeLeft -= 1; renderTimer();
+              if (game.timeLeft <= 5 && game.timeLeft > 0) Sound.tick();
+              if (game.timeLeft <= 0) { clearInterval(game.timerId); resolveRound(null, 'Time up!'); }
+            }, 1000);
+          }
+        });
+      });
+
+      $('rewardCancelBtn').addEventListener('click', () => {
+        clearInterval(game.rewardTimerId);
+        $('rewardModal').classList.add('hidden');
+        if (!game.roundLocked && screens.game.classList.contains('flex')) {
+          game.timerId = setInterval(() => {
+            if (game.roundLocked) return;
+            game.timeLeft -= 1; renderTimer();
+            if (game.timeLeft <= 5 && game.timeLeft > 0) Sound.tick();
+            if (game.timeLeft <= 0) { clearInterval(game.timerId); resolveRound(null, 'Time up!'); }
+          }, 1000);
+        }
+      });
+
+      $('shareBtn').addEventListener('click', () => {
+        const blocks = game.history.map(h => {
+          if (h.pts >= 100) return '🟡';
+          if (h.pts >= 85) return '🟣';
+          if (h.pts >= 60) return '🟢';
+          if (h.pts >= 30) return '🔵';
+          if (h.pts >= 15) return '🟠';
+          if (h.pts > 0) return '⚪';
+          return '⬛';
+        }).join('');
+        const text = `STADIUM DEEP (${game.pack === 'all' ? 'All Sports' : game.pack}) — ${game.yards.toLocaleString()} yds\n${blocks}\n${game.points} pts • Free unlimited sports trivia!`;
+        copyText(text, 'Box score copied to clipboard!');
+      });
+
+      $('muteBtn').addEventListener('click', () => {
+        Sound.muted = !Sound.muted; persist.muted = Sound.muted; saveState(); syncBuddyIcons();
+      });
+
+      // Resume Banner
+      $('resumeBtn').addEventListener('click', resumeSavedGame);
+      $('discardSaveBtn').addEventListener('click', () => {
+        clearActiveGameSnapshot();
+        showToast('Saved game cleared.');
+      });
+
+      // Progress / Stats Modal
+      $('progressBtn').addEventListener('click', () => {
+        renderProgressModal();
+        $('progressModal').classList.remove('hidden');
+      });
+      $('closeProgressBtn').addEventListener('click', () => $('progressModal').classList.add('hidden'));
+
+      $('exportSaveBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(persist, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `stadium-deep-save-${getTodayKey()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Save backup downloaded!');
+      });
+
+      $('copySaveBtn').addEventListener('click', () => {
+        copyText(JSON.stringify(persist), 'Save code copied! Paste it in a note to back up.');
+      });
+
+      $('importSaveInput').addEventListener('change', (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (typeof parsed !== 'object' || !parsed) throw new Error('bad');
+            persist = {
+              ...deepClone(defaultPersist),
+              ...parsed,
+              monetization: { ...defaultPersist.monetization, ...(parsed.monetization || {}) },
+              sessionStats: { ...defaultPersist.sessionStats, ...(parsed.sessionStats || {}) },
+              sportBests: { ...(parsed.sportBests || {}) },
+              hofGems: Array.isArray(parsed.hofGems) ? parsed.hofGems : [],
+              gameHistory: Array.isArray(parsed.gameHistory) ? parsed.gameHistory : [],
+              activeGame: parsed.activeGame || null
+            };
+            saveState();
+            syncBuddyIcons();
+            syncRevenueUI();
+            renderProgressModal();
+            updateResumeBanner();
+            $('homeBestDepth').textContent = `${persist.bestYards.toLocaleString()} yds`;
+            $('homeTotalDives').textContent = persist.totalGames;
+            $('homeStreak').textContent = `${persist.streak || 0}🔥`;
+            showToast('Save backup restored!');
+          } catch {
+            showToast('Invalid save file.');
+          }
+          ev.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      $('resetProgressBtn').addEventListener('click', () => $('resetConfirmRow').classList.remove('hidden'));
+      $('confirmResetNo').addEventListener('click', () => $('resetConfirmRow').classList.add('hidden'));
+      $('confirmResetYes').addEventListener('click', () => {
+        persist = deepClone(defaultPersist);
+        saveState();
+        syncBuddyIcons();
+        syncRevenueUI();
+        renderProgressModal();
+        updateResumeBanner();
+        $('homeBestDepth').textContent = '0 yds';
+        $('homeTotalDives').textContent = '0';
+        $('homeStreak').textContent = '0🔥';
+        showToast('All progress reset.');
+      });
+
+      // Install App Modal + Android/Desktop beforeinstallprompt hook
+      let deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        $('nativeInstallBtn').classList.remove('hidden');
+      });
+      $('installBtn').addEventListener('click', () => $('installModal').classList.remove('hidden'));
+      $('closeInstallBtn').addEventListener('click', () => $('installModal').classList.add('hidden'));
+      $('nativeInstallBtn').addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        $('nativeInstallBtn').classList.add('hidden');
+      });
+
+      $('lockerBtn').addEventListener('click', () => { renderSkinsGrid(); $('lockerModal').classList.remove('hidden'); });
+      $('closeLockerBtn').addEventListener('click', () => $('lockerModal').classList.add('hidden'));
+      $('supporterUnlockBtn').addEventListener('click', () => {
+        if (persist.supporterUnlocked) return;
+        persist.supporterUnlocked = true; saveState(); recordTip(2.99, 'All-Pro Pack'); launchConfetti('#fde047', 42); renderSkinsGrid();
+      });
+
+      const openStudio = () => {
+        $('toggleBannerAds').checked = persist.monetization.bannerAds;
+        $('toggleRewardedAds').checked = persist.monetization.rewardedAds;
+        $('toggleTipJar').checked = persist.monetization.tipJar;
+        $('sliderDAU').value = persist.monetization.dau;
+        $('sliderDivesPer').value = persist.monetization.divesPerDay;
+        $('sliderDisplayCPM').value = persist.monetization.displayCPM;
+        $('sliderRewardCPM').value = persist.monetization.rewardCPM;
+        $('sliderConv').value = persist.monetization.convPct;
+        $('cfgAdClient').value = persist.monetization.adClient || '';
+        $('cfgTipUrl').value = persist.monetization.tipUrl || '';
+        syncRevenueUI();
+        $('studioModal').classList.remove('hidden');
+      };
+      $('studioBtn').addEventListener('click', openStudio);
+      $('adConfigureQuickBtn').addEventListener('click', openStudio);
+      $('closeStudioBtn').addEventListener('click', () => $('studioModal').classList.add('hidden'));
+      $('tipSimBtn').addEventListener('click', () => recordTip(3.00, 'Tip'));
+
+      ['toggleBannerAds', 'toggleRewardedAds', 'toggleTipJar'].forEach(id => {
+        $(id).addEventListener('change', () => {
+          persist.monetization.bannerAds = $('toggleBannerAds').checked;
+          persist.monetization.rewardedAds = $('toggleRewardedAds').checked;
+          persist.monetization.tipJar = $('toggleTipJar').checked;
+          saveState(); updateLobbyAdVisibility();
+        });
+      });
+
+      ['sliderDAU', 'sliderDivesPer', 'sliderDisplayCPM', 'sliderRewardCPM', 'sliderConv'].forEach(id => {
+        $(id).addEventListener('input', () => {
+          persist.monetization.dau = Number($('sliderDAU').value);
+          persist.monetization.divesPerDay = Number($('sliderDivesPer').value);
+          persist.monetization.displayCPM = Number($('sliderDisplayCPM').value);
+          persist.monetization.rewardCPM = Number($('sliderRewardCPM').value);
+          persist.monetization.convPct = Number($('sliderConv').value);
+          saveState(); updateProjector();
+        });
+      });
+
+      ['cfgAdClient', 'cfgTipUrl'].forEach(id => {
+        $(id).addEventListener('input', () => {
+          persist.monetization.adClient = $('cfgAdClient').value.trim();
+          persist.monetization.tipUrl = $('cfgTipUrl').value.trim();
+          saveState();
+        });
+      });
+
+      $('exportConfigBtn').addEventListener('click', () => {
+        const cfg = JSON.stringify({ game: 'STADIUM DEEP', unlimitedFreeGames: true, totalPrompts: PROMPT_BANK.length, monetization: persist.monetization }, null, 2);
+        copyText(cfg, 'Monetization config JSON copied!');
+      });
+
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && screens.game.classList.contains('flex') && game.roundLocked) {
+          if (!$('rewardModal').classList.contains('hidden')) return;
+          e.preventDefault(); loadCurrentPrompt();
+        }
+        if (e.key === 'Escape') {
+          $('lockerModal').classList.add('hidden');
+          $('studioModal').classList.add('hidden');
+          $('progressModal').classList.add('hidden');
+          $('installModal').classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+    }
+
+    let appBooted = false;
+    function bootApp() {
+      if (appBooted) return;
+      appBooted = true;
+      try {
+        resizeCanvas();
+        initSparks();
+        if (animFrame) cancelAnimationFrame(animFrame);
+        animFrame = requestAnimationFrame(drawArena);
+      } catch (e) {
+        console.warn('Arena visual fallback:', e);
+      }
+      bindEvents();
+      syncBuddyIcons();
+      syncRevenueUI();
+      showScreen('home');
+      recordAdImpression(1);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
